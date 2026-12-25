@@ -13,11 +13,8 @@
 /site.js
   Cache-Control: public, max-age=0, must-revalidate
 
-/film/*
+/art/*
   Cache-Control: public, max-age=0, must-revalidate
-
-/stills/*
-  Cache-Control: public, max-age=604800
 
 /favicon.svg
   Cache-Control: public, max-age=604800

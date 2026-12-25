@@ -1,8 +1,8 @@
 # Design
 
-skystone.co is a one-page site for Skystone Partners, an advisory firm in Dubai. A fifteen-second film of
-abstract light is the hero (see [FILM.md](FILM.md)), and everything else is quiet, readable and built from
-three colours.
+skystone.co is a one-page site for Skystone Partners, an advisory firm in Dubai. The name is the idea: the sky over
+Dubai, set in stone. A live artwork of banded stone lies behind the page and can be played with (see
+[ART.md](ART.md)); the words in front of it are large, plain and few.
 
 ## Positioning and voice
 
@@ -21,81 +21,51 @@ three colours.
   legal name *Skystone Partners L.L.C-FZ* in the footer and structured data.
 - **Retired positioning stays gone.** Construction, real estate and the earlier regional framing no longer
   describe the firm and must not come back.
+- **No returns.** A growing stone is only a growing stone. Never show figures, multiples or charts in the artwork.
 - **The check guards this.** `npm run check` fails if retired terms appear on the page. Private terms can be
   added to `tools/banned.local.txt`, which is not committed.
 
 ## Type
 
-One family: **Geist**, with **Geist Mono** for figures. Both are loaded from Google Fonts, Geist at weights
-300–800.
+Two families from Google Fonts. **Marcellus**, whose letters are drawn like inscriptions cut in stone, for anything
+to be looked at. **Geist** for anything to be read.
 
-| Role | Size | Weight | Notes |
-| --- | --- | --- | --- |
-| Display (section titles) | `clamp(44px, 6.2vw, 108px)` | 600 | Tracking −0.045em. The second clause is set in **300** and a second colour instead of italics (Geist has none). |
-| Lede | `clamp(22px, 2.2vw, 34px)` | 400 | Tracking −0.025em |
-| Body | 17px / 1.65 | 400 | 16px on phones |
-| Kicker | 14px | 500 | Mono index number (`01`), a short rule, then the label |
-| Hero title (h1) | `clamp(20px, 1.6vw, 26px)` | 500 | Modest on purpose: the film is the hero |
-| Film chapter titles | `clamp(34px, 4.6vw, 92px)` | 600 / 300 | Two lines, lower left, with a mono counter and an accent rule |
-| End card mark | `clamp(54px, 8.4vw, 168px)` | 600 | Tracking −0.055em, with the accent dot |
-
-Tall frames (phones and the vertical film cut) step the film's type up; see `@media (max-aspect-ratio: 4/5)`.
+| Role | Face | Size |
+| --- | --- | --- |
+| The name, and the five words | Marcellus | as wide as the screen allows; drawn in the artwork |
+| Clients heading | Marcellus | `clamp(3.4rem, 20.2vw, 23rem)`, thickened so the stone shows through it |
+| Section headings | Marcellus | `clamp(2.7rem, 1.2rem + 6.2vw, 7rem)`; the second clause takes a colour from the hour |
+| Lede | Geist 400 | `clamp(1.2rem, 1.05rem + .75vw, 1.65rem)` |
+| Body | Geist 400 | 17 to 19px, line height 1.6 |
+| Bar, buttons | Geist 500 | 15 to 16px |
 
 ## Colour
 
-Three colours, plus alpha steps of the first two.
+There is no fixed palette. Every colour comes from the height of the sun over Dubai: noon is turquoise, sunset is
+violet and coral, midnight is near black with silver seams. `sky.js` holds a set of colours for each height and
+mixes between them. Two things do not change: `--ink` (`#11151d`) for text on white stone, and white for text on
+coloured stone.
 
-| Token | Value | Use |
-| --- | --- | --- |
-| `--ink` | `#0B0C10` | Page background and dark sections; text on paper |
-| `--paper` | `#F4F2EE` | Light sections; text on ink (`--paper-88/72/56` for secondary text, `-24/-14` for rules) |
-| `--accent` | `#F2A65E` | The sun dot, primary button, kicker numbers and emphasis on ink, and light in the film |
-
-On paper sections, emphasis uses `--ink-60`, never the accent: accent text fails contrast on paper. Secondary
-text never drops below `--paper-72` on ink or `--ink-72` on paper. There are no coloured glows; shadows are
-neutral ink.
+White type on stone must reach 4.5:1 (3:1 for headings) at every hour. Use `data-quiet` on the element rather than a
+shadow or a panel.
 
 ## Layout
 
-In order down the page:
+1. **The slab.** The headline at top left, the name across the foot, the sun wherever it is.
+2. **Practice and services.** One sheet of white stone. No panels; the text is on the stone.
+3. **Five pieces.** Each fills the screen, with a small paper label like those beside works in a gallery.
+4. **Process.** One stone, worked through four stages as the page scrolls.
+5. **Clients.** Cut paper over moving stone.
+6. **Contact.** The email address first; the visitor's own stone beside it.
+7. **Footer.** The hour comes back to now.
 
-1. **Hero:** the film is full-bleed and sticky, with the page title at top left and the player along the
-   bottom. As the next section slides over, the film scales back slightly and dims.
-2. **01 Practice:** on paper. Display title, lede, two columns and four facts.
-3. **02 Services:** on ink. Five disciplines, each with a still from the film that jumps to its chapter; two
-   large items, then three.
-4. **03 Process:** on paper. Four stages with a playhead that follows the scroll.
-5. **04 Clients:** on ink. Four client types.
-6. **05 Contact:** on ink. The horizon image has its own band at the top, so no line of light runs behind
-   text. Below it sit the email button, copy button, office, hours (with live open or closed status) and
-   languages.
-7. **Footer:** wordmark, line, disclaimer, legal name and privacy link.
-
-The gutter is `clamp(20px, 4.2vw, 72px)` and the maximum width is 1440px. The phone breakpoint is 760px; at
-1100px the grids collapse to two columns.
-
-## Motion
-
-- **Site:** reveals rise 24px and fade in over 1.1 s on `cubic-bezier(0.16, 1, 0.3, 1)`, staggered 90ms
-  within a group. The film scales under the practice section, the process playhead scrubs with scroll, and the
-  contact plate eases in scale. Only transform and opacity animate.
-- **Film:** see [FILM.md](FILM.md).
-- **Reduced motion:** reveals are static, the film holds its end card, and scroll-linked transforms are off.
-
-## Imagery
-
-- **Abstract light only.** Every image is rendered from the film's forms as a long exposure: the galaxy,
-  combed threads, aligning orbits, lattice and scan, and the signal through noise, plus the horizon. No stock
-  photography and no literal objects.
-- **The look.** A deep ink void, crisp particles, a few bright highlights, warm accent on heads and signals,
-  and restrained bloom.
-- **Sizes.** Images are 1600×1000 WebP (16:10); the contact plate is 2400×1350. They are decorative
-  (`alt=""`), because the adjacent headings carry the meaning.
-- **Adding or replacing one.** Edit `tools/stills.json` and run `npm run stills`.
+Each part is a sheet of stone that slides over the last, with a thin metal edge. The gutter is
+`clamp(20px, 4.2vw, 72px)` and the maximum width is 1440px.
 
 ## Accessibility
 
-- A skip link, visible focus (accent on ink, ink on paper), and ARIA on the player (a slider with value text,
-  and pressed state on the sound button).
-- The film has a screen-reader description (`#film-description`). The overlay and canvas are `aria-hidden`.
-- There are fallbacks for reduced motion, no WebGL and no JavaScript (see [FILM.md](FILM.md)).
+- The canvas is `aria-hidden`, and nothing is said only in it. The sun is a slider that works from the keyboard, with
+  the time in words.
+- Every piece has a **Show me** button. The still button stops all movement, and reduced motion starts it stopped.
+- Sound is off until it is asked for.
+- Touch never blocks scrolling.

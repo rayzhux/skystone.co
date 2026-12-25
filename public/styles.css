@@ -192,7 +192,7 @@ img, svg, canvas { display: block; }
 .process { height: 460vh; height: 460svh; }
 .process-pin { position: sticky; top: 0; height: 100vh; height: 100svh; min-height: 600px; overflow: clip; }
 .process-wrap { height: 100%; display: grid; grid-template-rows: auto 1fr; padding-top: calc(var(--bar) + clamp(20px, 5vh, 64px)); padding-bottom: clamp(28px, 6vh, 72px); pointer-events: none; }
-.process .display { font-size: clamp(2.3rem, 1.1rem + 4.2vw, 5rem); }
+.process .display { font-size: clamp(1.95rem, 1.1rem + 4.2vw, 5rem); }
 .process .display em { color: inherit; }
 .stages { align-self: end; display: grid; width: min(27rem, 46%); }
 .stage { grid-area: 1 / 1; align-self: end; opacity: 0; transform: translateY(18px); transition: opacity .35s, transform .7s var(--slow); }
@@ -280,7 +280,15 @@ img, svg, canvas { display: block; }
   .client-list li { grid-template-columns: 1fr; }
   .hero-foot span { display: block; }
 }
-@media (max-width: 960px) and (max-height: 520px) { .label .how, .show { display: none; } }
+@media (max-height: 560px) and (min-aspect-ratio: 1/1) {      /* a phone on its side */
+  .hero, .process-pin { min-height: 0; }
+  .sun-tip, .is-low .sun-tip { top: 0; bottom: auto; left: calc(var(--r) + 14px); transform: translateY(-50%); }
+  .process-wrap { padding-top: calc(var(--bar) + 14px); padding-bottom: 16px; }
+  .process .display { font-size: 2rem; }
+  .stages { width: min(24rem, 54%); }
+  .stage h3 { font-size: 1.4rem; }
+  .stage p { font-size: 1rem; line-height: 1.4; }
+}
 
 /* ------------------------------------------------------------------ without the artwork: a picture of it, in the colours of that picture, and
    shorter, without the notes on how to play it */

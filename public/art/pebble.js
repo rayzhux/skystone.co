@@ -141,14 +141,15 @@ export function createPebble(ctx) {
   const S = createScene(gl, 'pebble', BODY.replace('STEPS', ctx.tier.light ? '38' : '56'));
   const u = { uVolume: createVolume(gl, visit.seed), uQuiet: [0, 0, 0, 0] };
   const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  let turn = 0.6, speed = 0, tilt = 0.25, at = 0;
+  let turn = 0.6, speed = 0, tilt = 0.25, at = 0, wide = true;
 
   return {
     ready: S.ready,
     liquid: 0,
     layout() {
-      const a = view.aspect, wide = view.w > 960, floor = view.under / view.h;
-      u.uPlace = wide ? [a * 0.215, 0.46] : [0, 0.53 + floor * 0.5];
+      const a = view.aspect, floor = view.under / view.h;
+      wide = view.w > 960 || a > 1.4;                    // beside the words, or between them
+      u.uPlace = wide ? [a * (view.h < 560 ? 0.25 : 0.215), 0.46] : [0, 0.53 + floor * 0.5];
       this.size = wide ? Math.min(0.29, a * 0.2) : Math.min(0.2, a * 0.36);
       u.uQuiet = wide ? [-a / 2, 0.05, -a * 0.06, 0.92] : [-a / 2, 0.72 + floor, a / 2, 0.92];
     },
@@ -169,7 +170,7 @@ export function createPebble(ctx) {
       const face = turn, rock = tilt;
       const cy = Math.cos(face), sy = Math.sin(face), cx = Math.cos(rock), sx = Math.sin(rock);
       u.uSpin = new Float32Array([cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy]);
-      const size = this.size * (1 + 0.04 * polish) * (1 - (view.w > 960 ? 0.30 : 0.47) * open);
+      const size = this.size * (1 + 0.04 * polish) * (1 - (wide ? 0.30 : 0.47) * open);
       u.uWork = [open, cut, polish, size];
       u.uCutAt = [1.5 - 0.66 * cut, 0.24 * (1 - smooth(2.0, 2.5, at)) * smooth(0.5, 0.9, at)];
     },

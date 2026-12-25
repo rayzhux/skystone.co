@@ -26,10 +26,13 @@ float wall(vec2 l, int i, out vec2 n){
   }
   return e;
 }
-vec3 picture(vec2 q, vec2 p, float tone){
+// the light in the picture at q; its rate of change has to be asked for before any branch
+float level(vec2 q){
   vec2 b1 = broad(q * vec2(.24, .30) + uSeed * 2.7).rg - .5, b2 = broad(q * vec2(.7, 1.0) + b1 + uSeed * .7).rg - .5;
-  float L = .60 - q.y * .46 + b1.x * .62 + b2.y * .16;
-  vec3 c = strata(clamp(L, .03, .74), q, p, 1.) * tone;
+  return clamp(.60 - q.y * .46 + b1.x * .62 + b2.y * .16, .03, .74);
+}
+vec3 picture(vec2 q, vec2 p, float L, float g, float tone){
+  vec3 c = strata(L, g, q, p, 1.) * tone;
   inlay(c, q, p, 1.);
   return c + uCore * .5 * exp(-sq((q.x + q.y * .3 - uSweep) / .10)) * smoothstep(-2., 2., letters(q));
 }
@@ -49,11 +52,14 @@ vec3 scene(vec2 uv, vec2 p){
   for (int j = 0; j < ${MAX}; j++) { if (j >= uCount) break; vec2 v = l - uSites[j].xy; float q = dot(v, v); if (q < best) { best = q; i = j; } }
   float d = wall(l, i, n) * uRes.y;
   vec4 s = uSites[i];
-  vec3 c = ground(picture(l, p, s.w), d, n, p, 6. * uPx, .8);
-  // where a stone is missing: its bed, sunk between the walls
-  vec3 bed = ramp(.04) * .55 * (.8 + .4 * nz(l, 3., .2).r) + ramp(.2) * .10;
-  bed *= 1. - .6 * exp(-d / (13. * uPx)) * (.55 - .45 * dot(n, normalize(vec2(-.35, 1.))));
-  c = mix(bed, c, step(.999, s.z));
+  float L = level(l), g = length(vec2(dFdx(L), dFdy(L)));
+  vec3 c;
+  if (s.z > .999) c = ground(picture(l, p, L, g, s.w), d, n, p, 6. * uPx, .8);
+  else {
+    // where a stone is missing: its bed, sunk between the walls
+    c = ramp(.04) * .55 * (.8 + .4 * nz(l, 3., .2).r) + ramp(.2) * .10;
+    c *= 1. - .6 * exp(-d / (13. * uPx)) * (.55 - .45 * dot(n, normalize(vec2(-.35, 1.))));
+  }
   float glow = uGlow[i], seam = 1. - smoothstep(1.25 * uPx, 1.25 * uPx + 1., d);
   c = mix(c, metal(p, .08 + glow * 1.6), seam);
   c += uMid * glow * .35 * exp(-d / (9. * uPx));
@@ -67,13 +73,13 @@ uniform float uShade, uLift;
 vec3 scene(vec2 uv, vec2 p){
   vec2 n;
   float d = wall(vHome, uMe, n) * uRes.y;
-  vec3 c = picture(vHome, p, uSites[uMe].w);
   if (uShade > .5) {
     float soft = (5. + 20. * uLift) * uPx;
     alpha = (.62 - .2 * uLift) * smoothstep(-soft, soft * .7, d);
     return vec3(0.);
   }
-  c = ground(c, d, n, p, 9. * uPx, 1.25) * (1. + .07 * uLift);
+  float L = level(vHome);
+  vec3 c = ground(picture(vHome, p, L, length(vec2(dFdx(L), dFdy(L))), uSites[uMe].w), d, n, p, 9. * uPx, 1.25) * (1. + .07 * uLift);
   vec2 v = p - uLight.xy;
   c += (c * .5 + .012) * exp(-dot(v, v) / .05) * uLight.z * uLift * (1. - smoothstep(.35, .9, dot(c, vec3(.2126, .7152, .0722))));
   alpha = smoothstep(0., 1.2, d);
