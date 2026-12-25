@@ -1,5 +1,4 @@
-// Shared plumbing for the tools: a static server for public/ and a headless Chromium with the real GPU on,
-// so WebGL renders exactly as it does in a browser.
+// Shared plumbing for the tools: a static server for public/ and a headless Chromium with WebGL2.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,8 +10,7 @@ export const PUBLIC = path.join(ROOT, 'public');
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png',
-  '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json',
-  '.xml': 'application/xml', '.txt': 'text/plain',
+  '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json', '.xml': 'application/xml', '.txt': 'text/plain',
 };
 
 /** Serve public/ the way the Worker does (index.html for directories, 404.html for misses), without caching. */
@@ -56,19 +54,20 @@ export function playwright() {
 export function launch({ args = [] } = {}) {
   const gpu = process.platform === 'darwin'
     ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
-    : ['--enable-gpu', '--ignore-gpu-blocklist'];
+    : ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader']; // in software where there is no GPU
   // CHROMIUM_PATH points at a specific Chromium build when Playwright's default one is not installed
   return playwright().chromium.launch({ headless: true, args: [...gpu, ...args], executablePath: process.env.CHROMIUM_PATH || undefined });
 }
 
-/** Open the film in export mode (page chrome hidden, fixed pixel size) and wait until it is ready. */
-export async function openFilm(browser, url, { w, h, scale = 1, particles = 1024, clean = false }) {
-  const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: scale });
+/** Opens a page of the site and waits until it is up. `hold` stops its clock, so that it can be stepped by hand. */
+export async function open(browser, url, { hold = false, query = '', ...options } = {}) {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, ...options });
   const page = await context.newPage();
-  page.on('pageerror', (e) => console.error('pageerror:', e.message));
-  const q = `export&w=${Math.round(w * scale)}&h=${Math.round(h * scale)}&n=${particles}${clean ? '&clean' : ''}`;
-  await page.goto(`${url}/?${q}`, { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => window.__film && window.__film.ready, null, { timeout: 60000 });
-  await page.evaluate(() => document.fonts.ready);
+  const q = [hold && 'hold', query].filter(Boolean).join('&');
+  await page.goto(url + (q ? `?${q}` : ''), { waitUntil: 'load' });
+  if (options.javaScriptEnabled !== false) {
+    await page.waitForFunction(() => window.__skystone?.ready || window.__inner || document.body.classList.contains('inner'), null, { timeout: 30000 });
+    await page.evaluate(() => document.fonts.ready.then(() => {}));
+  }
   return { page, context };
 }
