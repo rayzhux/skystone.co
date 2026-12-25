@@ -63,7 +63,7 @@ img, svg, canvas { display: block; }
 .pale::before { background: var(--paper); }
 .process::before, .clients::before, .contact::before { background: linear-gradient(160deg, var(--c0), var(--c1) 55%, var(--c2)); }
 .footer::before { background: var(--c0); }
-.no-art .hero::before, .no-js .hero::before { background: #06214a url("/art/poster.jpg") 50% 100% / cover no-repeat; }
+.no-art .hero::before, html:not(.js) .hero::before { background: #06214a url("/art/poster.jpg") 50% 100% / cover no-repeat; }
 .live :is(.hero, .piece, .process, .clients, .contact, .footer, .pale)::before { opacity: 0; }
 
 /* ------------------------------------------------------------------ the bar */
@@ -142,9 +142,10 @@ img, svg, canvas { display: block; }
 .sun:hover::after, .sun:focus-visible::after, .sun.is-held::after { opacity: .9; transform: none; }
 .sun.is-held, .grabbing, .grabbing * { cursor: grabbing !important; }
 .sun-tip {
-  position: absolute; left: 0; top: calc(var(--r) + 20px); transform: translateX(-50%); white-space: nowrap; font-size: .9375rem; font-weight: 500; line-height: 1;
+  position: absolute; left: var(--in, 0px); top: calc(var(--r) + 20px); transform: translateX(-50%); white-space: nowrap; font-size: .9375rem; font-weight: 500; line-height: 1;
   padding: .5em .7em .55em; border-radius: 3px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 16px -4px rgb(4 8 20 / .5); opacity: 0; transition: opacity .6s;
 }
+.is-low .sun-tip { top: auto; bottom: calc(var(--r) + 20px); }
 .settled .sun-tip { opacity: 1; }
 .settled .sun.is-known .sun-tip { opacity: 0; }
 
@@ -177,8 +178,8 @@ img, svg, canvas { display: block; }
   box-shadow: 0 1px 1px rgb(4 8 20 / .3), 0 14px 40px -8px rgb(4 8 20 / .5);
   font-size: 1rem; line-height: 1.5; -webkit-user-select: text; user-select: text;
 }
-.label h3 { font-size: 1.62rem; line-height: 1.12; padding-right: 1.4em; }
-.label h3 + p { margin-top: .55em; }
+.label :is(h1, h3) { font-size: 1.62rem; line-height: 1.12; padding-right: 1.4em; }
+.label :is(h1, h3) + p { margin-top: .55em; }
 .label .how { margin-top: .95em; padding-top: .85em; border-top: 1px solid var(--rule); color: var(--ink); }
 .label .how b { font: 400 1.18em/1 var(--display); }
 .label::after { content: ""; position: absolute; top: 1.5rem; right: 1.4rem; width: 19px; height: 19px; border-radius: 50%; border: 1.5px solid var(--ink); background: conic-gradient(var(--sun) calc(var(--p, 0) * 1turn), transparent 0); transition: border-color .5s, transform .8s var(--slow); }
@@ -200,16 +201,16 @@ img, svg, canvas { display: block; }
 .stage p { margin-top: .55em; font-size: 1.125rem; line-height: 1.5; }
 
 /* ------------------------------------------------------------------ cut paper: the letters are windows onto the stone */
-.cut { mix-blend-mode: screen; background: #f7f5f0; color: #000; padding-block: clamp(110px, 20vh, 220px) clamp(100px, 18vh, 200px); }
-.clients .display { font-size: clamp(3.3rem, 13.4vw, 15rem); line-height: .88; letter-spacing: -.03em; -webkit-text-stroke: .012em #000; }
+.cut { mix-blend-mode: screen; background: #fcfbf8; color: #000; padding-block: clamp(110px, 20vh, 220px) clamp(100px, 18vh, 200px); }
+.clients .display { font-size: clamp(3.4rem, 20.2vw, 23rem); line-height: .86; letter-spacing: -.035em; margin-left: -.03em; -webkit-text-stroke: .026em #000; }
 .client-list { margin-top: clamp(48px, 9vh, 110px); border-top: 2px solid #000; }
 .client-list li { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: .3em clamp(20px, 3vw, 56px); align-items: baseline; padding: clamp(16px, 2.6vh, 28px) 0 clamp(18px, 2.9vh, 32px); border-bottom: 2px solid #000; }
-.client-list h3 { font-size: clamp(2rem, 1.1rem + 3.5vw, 4.5rem); line-height: 1; letter-spacing: -.015em; }
+.client-list h3 { font-size: clamp(2rem, 1.1rem + 3.5vw, 4.5rem); line-height: 1; letter-spacing: -.015em; -webkit-text-stroke: .014em #000; }
 .client-list p { font-size: 1.125rem; font-weight: 500; line-height: 1.45; }
 
 /* ------------------------------------------------------------------ contact, and the stone each visitor leaves with */
 .contact { min-height: 100vh; min-height: 100svh; }
-.contact-wrap { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(40px, 7vh, 90px) clamp(28px, 5vw, 90px); padding-block: clamp(110px, 18vh, 200px) clamp(50px, 8vh, 100px); }
+.contact-wrap { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: clamp(40px, 7vh, 90px) clamp(28px, 5vw, 90px); padding-block: clamp(100px, 13vh, 180px) clamp(50px, 8vh, 100px); }
 .contact .display em { color: inherit; }
 .contact .lede { margin-top: 1.3em; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin-top: 1.9em; }
@@ -218,8 +219,9 @@ img, svg, canvas { display: block; }
 .btn-line { background: transparent; color: #fff; border-color: rgb(255 255 255 / .7); }
 .btn-small { min-height: 46px; padding-inline: 1.15em; font-size: 1rem; }
 .note { font-size: 1rem; }
-.keep { grid-column: 2; grid-row: 1 / span 2; display: flex; flex-direction: column; min-height: min(78svh, 760px); }
+.keep { grid-column: 2; grid-row: 1 / span 2; align-self: start; display: flex; flex-direction: column; min-height: min(calc(88svh - var(--bar)), 780px); }
 .keep h3 { font-size: 1.62rem; }
+.keep-art { margin-block: 12px 14px; }
 .keep [data-art] { flex: 1; min-height: 300px; touch-action: pan-y pinch-zoom; }
 .keep-name { font: 400 clamp(1.5rem, 1.2rem + 1vw, 2.1rem)/1.15 var(--display); }
 .keep-text { margin-top: .4em; font-size: 1.0625rem; line-height: 1.5; max-width: 34em; }
@@ -240,6 +242,19 @@ img, svg, canvas { display: block; }
 .sheet img { width: 100%; height: auto; margin: 16px 0; }
 .sheet .btn { margin-top: 16px; background: var(--ink); border-color: var(--ink); color: #fff; }
 
+/* ------------------------------------------------------------------ the privacy page */
+.hero-short { height: 52vh; height: 52svh; min-height: 330px; }
+.hero-short h1 { font-size: clamp(2.7rem, 1.2rem + 6.2vw, 6.4rem); line-height: 1; letter-spacing: -.012em; }
+.hero-short .dated { margin-top: 1.2em; }
+.policy { padding-block: clamp(90px, 15vh, 160px) clamp(80px, 14vh, 150px); }
+.policy section { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr); gap: .8em clamp(24px, 5vw, 90px); padding-block: clamp(26px, 4vh, 42px); border-top: 1px solid var(--rule); }
+.policy h2 { font-size: clamp(1.55rem, 1.2rem + 1vw, 2.1rem); }
+.policy section > div { max-width: 40em; }
+.policy p + p { margin-top: 1em; }
+.policy strong { font-weight: 600; }
+.policy a { text-underline-offset: .2em; }
+@media (max-width: 760px) { .policy section { grid-template-columns: minmax(0, 1fr); } }
+
 /* ------------------------------------------------------------------ arriving */
 .js .rise { opacity: 0; transform: translateY(26px); transition: opacity .9s linear, transform 1.2s var(--slow); }
 .js .rise.in, .no-art .rise { opacity: 1; transform: none; }
@@ -256,7 +271,7 @@ img, svg, canvas { display: block; }
 @media (max-width: 760px) {
   .practice-cols { grid-template-columns: 1fr; gap: 1.1em; }
   .label { padding: 1.05rem 1.15rem 1rem; bottom: max(14px, env(safe-area-inset-bottom)); left: 14px; width: calc(100% - 28px); font-size: .9688rem; line-height: 1.45; }
-  .label h3 { font-size: 1.4rem; }
+  .label :is(h1, h3) { font-size: 1.4rem; }
   .label .how { margin-top: .7em; padding-top: .65em; }
   .label::after { top: 1.15rem; right: 1.1rem; }
   .stages { width: 100%; }

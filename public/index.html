@@ -223,7 +223,7 @@
 <section id="clients" class="clients" data-scene="windows" data-stop aria-labelledby="clients-title">
   <div class="cut">
     <div class="wrap">
-      <h2 id="clients-title" class="display">Who we work with.</h2>
+      <h2 id="clients-title" class="display" data-quiet>Who we work with.</h2>
       <ul class="client-list">
         <li><h3>Principals &amp; family offices</h3><p>Investment decisions, structures and the advisers around them.</p></li>
         <li><h3>Companies &amp; groups</h3><p>Strategy, operating models and the programmes that deliver them.</p></li>
@@ -247,12 +247,14 @@
       </div>
     </div>
     <aside class="keep" data-keep hidden aria-labelledby="keep-title">
-      <h3 id="keep-title">Your visit, set in stone</h3>
+      <h3 id="keep-title" data-stone-title>Your visit, set in stone</h3>
+      <div class="keep-art" data-art role="img" aria-label="A polished stone, cut from the hour and the movements of this visit"></div>
       <p class="keep-name" data-stone-name></p>
       <p class="keep-text" data-stone-text></p>
       <div class="actions">
         <button class="btn btn-small" type="button" data-save>Keep this stone</button>
         <button class="btn btn-small btn-line" type="button" data-link>Copy its link</button>
+        <button class="btn btn-small btn-line" type="button" data-own hidden>Make your own</button>
         <span class="note" role="status" aria-live="polite" data-keep-note></span>
       </div>
     </aside>

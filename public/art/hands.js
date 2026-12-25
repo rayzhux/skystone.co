@@ -20,7 +20,7 @@ export function createHands(view, on, signal) {
   };
   const press = (h, target) => {
     if (owned(target)) return;
-    Object.assign(h, { down: true, held: 0, far: 0, ox: h.cx, oy: h.cy, dragged: false });
+    Object.assign(h, { down: true, held: 0, far: 0, ox: h.cx, oy: h.cy });
     on('down', h);
   };
   const lift = (h, cancelled) => {

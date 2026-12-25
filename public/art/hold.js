@@ -96,7 +96,12 @@ export function createHold(ctx) {
   const plant = (x, y, hand) => { const s = { x, y, tx: x, ty: y, t: 0.12, r: 0, v: 0, age: 0, seed: ((visit.seed % 89) / 89 + n++ * 0.6180339) % 1, hand }; drops.unshift(s); return s; };
   const radius = (t) => SEEDLING * (Math.exp(GROW * t) - 1);
   const spot = (k) => { const q = word.points[Math.floor(k * word.points.length) % word.points.length], b = u.uWordBox; return [b[0] + q[0] * b[2], b[1] + q[1] * b[3]]; };
-  const release = (s) => { if (s?.hand) { s.hand = null; s.v = 0.1 * s.r; } };
+  const release = (s) => {
+    if (!s?.hand) return;
+    if (!s.hand.ghost) ctx.sound?.chime(9 - Math.round(s.r * 9), s.x / view.aspect, 0.8);
+    s.hand = null;
+    s.v = 0.1 * s.r;
+  };
 
   return {
     ready: S.ready,
@@ -128,6 +133,8 @@ export function createHold(ctx) {
         const old = i >= most - 2 ? 3 : s.age > 13 ? 0.42 : 0;
         if (old && !ctx.still) s.t = Math.max(0, s.t - dt * old * (0.6 + s.t));
       });
+      const held = drops.find((s) => s.hand && !s.hand.ghost);
+      if (held) ctx.growing = held.r;
       drops = drops.filter((s) => s.hand || s.r > 0.002 || s.t > 0.05).slice(0, MAX);
       u.uCount = drops.length;
       drops.forEach((s, i) => u.uDrops.set([s.x, s.y, s.r, s.seed], i * 4));

@@ -71,7 +71,7 @@ export function createConduct(ctx) {
     discs = [];
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
       const way = rnd() < 0.5 ? -1 : 1, pace = 0.25 + rnd() * 0.7;
-      discs.push({ x: x0 + (2 * i + (j % 2)) * R, y: y0 + j * R * Math.sqrt(3), i, j, lock: 0, a: [rnd() * TAU, rnd() * TAU, rnd() * TAU], w: [way * pace, -way * pace * (0.7 + rnd()), way * pace * (1 + rnd())], v: [0, 0, 0] });
+      discs.push({ x: x0 + (2 * i + (j % 2)) * R, y: y0 + j * R * Math.sqrt(3), i, j, lock: 0, on: false, a: [rnd() * TAU, rnd() * TAU, rnd() * TAU], w: [way * pace, -way * pace * (0.7 + rnd()), way * pace * (1 + rnd())], v: [0, 0, 0] });
     }
     const at = (i, j) => (i < 0 || j < 0 || i >= cols || j >= rows ? null : discs[j * cols + i]);
     for (const d of discs) { const o = d.j % 2; d.near = [at(d.i - 1, d.j), at(d.i + 1, d.j), at(d.i - 1 + o, d.j - 1), at(d.i + o, d.j - 1), at(d.i - 1 + o, d.j + 1), at(d.i + o, d.j + 1)].filter(Boolean); }
@@ -112,6 +112,10 @@ export function createConduct(ctx) {
         const slip = done ? (since > 9 ? 0.5 : 0) : 0.09;
         if (!ctx.still) d.lock -= d.lock * (1.05 - m) * slip * dt * (done ? 1 + d.w[0] : 1);
         d.lock = Math.min(1, Math.max(0, d.lock));
+        if (d.lock > 0.8 !== d.on) {
+          d.on = !d.on;
+          if (d.on && call <= 0 && quiet < 3) { call = 0.05; ctx.sound?.chime(Math.round((d.y / zone.H) * 12), d.x / view.aspect, 0.4); }
+        }
         const near = d.x > b[0] && d.x < b[0] + b[2] && d.y > b[1] && d.y < b[1] + b[3];
         if (near) { area++; sum += d.lock > 0.8 ? 1 : 0; }
       }

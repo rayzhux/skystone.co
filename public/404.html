@@ -2,32 +2,51 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <title>Page not found — Skystone Partners</title>
-  <meta name="theme-color" content="#0B0C10" />
+  <meta name="theme-color" content="#06214a" />
   <meta name="robots" content="noindex" />
+
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Marcellus&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
+  <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
+<a class="skip" href="#lost">Skip to content</a>
 
-<header class="privacy-top">
-  <a href="/" class="wordmark" aria-label="Skystone Partners, home">
-    <span class="wordmark-name">Skystone</span><span class="wordmark-sun" aria-hidden="true"></span>
-  </a>
-  <a class="privacy-back" href="/">← Back to skystone.co</a>
+<!-- the artwork: one canvas behind the whole page (see docs/ART.md) -->
+<canvas class="art" id="art" aria-hidden="true"></canvas>
+
+<header class="bar" data-bar>
+  <a class="mark" href="/" aria-label="Skystone Partners, home">Skystone<i class="mark-sun" aria-hidden="true"></i></a>
+  <button class="clock" type="button" data-clock title="Go back to the sky as it is now" hidden>
+    <span class="clock-time" data-clock-time>&nbsp;</span> <span class="clock-name" data-clock-name></span>
+  </button>
+  <div class="tools" role="group" aria-label="The artwork" data-tools hidden>
+    <button class="tool" type="button" data-still aria-pressed="false" aria-label="Hold the artwork still">
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path class="on" d="M7 4.5v11l8.5-5.5z"/><path class="off" d="M7 5v10M13 5v10"/></svg>
+    </button>
+  </div>
+  <a class="bar-cta bar-back" href="/">Back to skystone.co</a>
 </header>
 
-<main class="privacy">
-  <p class="kicker kicker-dark"><span class="kicker-n">404</span> Not found</p>
-  <h1 class="display">This page <em>isn’t here.</em></h1>
-  <p class="privacy-updated">The address may have changed, or the page never existed.</p>
-  <p><a class="btn-sun" href="/">Go to skystone.co <span aria-hidden="true">→</span></a></p>
+<main>
+<section class="piece" data-scene="look" data-word="404" data-stop aria-labelledby="lost">
+  <article class="label">
+    <h1 id="lost" tabindex="-1">This page <em>isn’t here.</em></h1>
+    <p>The address may have changed, or the page never existed.</p>
+    <p class="how"><b>404.</b> The number is only there while something moves. Stop, and it is gone.</p>
+    <p><a class="show" href="/">Go to skystone.co</a></p>
+  </article>
+</section>
 </main>
 
+<script type="module" src="/art/main.js"></script>
+<script type="module" src="/site.js"></script>
 </body>
 </html>

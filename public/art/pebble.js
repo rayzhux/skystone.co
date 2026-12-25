@@ -155,7 +155,7 @@ export function createPebble(ctx) {
     step(dt, zone) {
       const go = Math.min(1, Math.max(0, -zone.top / Math.max(1, zone.height - view.h))) * 4;   // which stage, 0 to 4
       at += (go - at) * (ctx.still ? 1 : 1 - Math.exp(-dt * 7));
-      const open = smooth(0.72, 1.32, at) * (1 - smooth(1.78, 2.22, at)), cut = smooth(1.9, 2.75, at), polish = smooth(2.86, 3.45, at);
+      const open = smooth(0.72, 1.32, at) * (1 - smooth(1.78, 2.22, at)), cut = smooth(1.85, 2.5, at), polish = smooth(2.9, 3.45, at);
       for (const h of ctx.hands.all.values()) {
         if (h.cy < zone.top || h.cy > zone.bottom) continue;
         speed += (h.x - h.px) * (h.down ? 9 : 2.6);

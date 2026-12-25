@@ -13,6 +13,7 @@ import { createSlab } from './slab.js';
 import { createPale } from './pale.js';
 import { createVisit } from './visit.js';
 import { bindPanel } from './panel.js';
+import { bindKeepsake } from './keepsake.js';
 
 const SCENES = {
   slab: async () => createSlab,
@@ -23,6 +24,8 @@ const SCENES = {
   set: () => import('./set.js').then((m) => m.createSet),
   look: () => import('./look.js').then((m) => m.createLook),
   pebble: () => import('./pebble.js').then((m) => m.createPebble),
+  windows: () => import('./windows.js').then((m) => m.createWindows),
+  keep: () => import('./keep.js').then((m) => m.createKeep),
 };
 
 const FULL = { dpr: 2, pixels: 2.6e6, fluid: { grid: 160, map: 512, iterations: 14 } };
@@ -59,7 +62,7 @@ async function wake() {
   const sky = createSky(new Date());
   const hands = createHands(view, input, signal);
   stone.cut(visit.seed);
-  const ctx = { gl, noise, stone, sky, fluid, view, hands, visit, display, tier, time: 0, idle: 0, still: false, scroll: 0, light: [0.2, 0.6, 0.8], ask: () => { awake = 1.2; }, found: (name) => { visit.found.add(name); panel.found(name); }, progress: (name, p) => panel.progress(name, p) };
+  const ctx = { gl, noise, stone, sky, fluid, post, view, hands, visit, display, tier, time: 0, idle: 0, still: false, scroll: 0, light: [0.2, 0.6, 0.8], sound: null, grain: 0, growing: 0, ask: () => { awake = 1.2; }, found: (name) => { visit.found.add(name); panel.found(name); }, progress: (name, p) => panel.progress(name, p) };
 
   // ------------------------------------------------------------ the sheets
   const zones = [...document.querySelectorAll('[data-scene]')].map((el, i, list) => ({
@@ -84,7 +87,7 @@ async function wake() {
     const r = el.getBoundingClientRect();
     return { x0: (r.left - view.w / 2) / view.h, x1: (r.right - view.w / 2) / view.h, y0: (ground - r.bottom) / view.h, y1: (ground - r.top) / view.h };
   };
-  let quality = 1, dragging = false, panel = null;
+  let quality = 1, dragging = false, panel = null, keepsake = null;
   function layout() {
     const r = canvas.getBoundingClientRect();
     if (!r.width || !r.height) return;
@@ -119,10 +122,10 @@ async function wake() {
     const start = now() + shift;
     if (!plan || Math.abs(start - planned) > 1 / 60) { plan = sky.schedule(start, stops.map((s) => s.bright)); planned = start; }
     let h = start;
-    for (let i = 1; i < stops.length; i++) h += (plan[i] - plan[i - 1]) * smooth(0.96, 0.3, 0) * 0 + (plan[i] - plan[i - 1]) * (1 - smooth(0.3, 0.96, (stops[i].y - ctx.scroll) / view.h));
+    for (let i = 1; i < stops.length; i++) h += (plan[i] - plan[i - 1]) * (1 - smooth(0.3, 0.96, (stops[i].y - ctx.scroll) / view.h));
     // the foot of the page may never reach the top of the screen, so the day also closes as the scroll runs out
-    const end = root.scrollHeight - innerHeight, late = end > 0 ? smooth(end - view.h * 0.45, end - 4, ctx.scroll) : 0;
-    return h + (start + 24 - h) * late;
+    const end = root.scrollHeight - innerHeight, foot = stops.length > 3 && end > view.h ? smooth(end - view.h * 0.45, end - 4, ctx.scroll) : 0;
+    return h + (start + 24 - h) * foot;
   }
   function tint(hour, t) {
     if (tinted !== null && Math.abs(hour - tinted) < 0.004) return;
@@ -166,7 +169,7 @@ async function wake() {
       intro = ctx.still || y > view.h * 0.3 ? INTRO : intro + dt;
       if (intro >= INTRO) root.classList.add('settled');
     }
-    const k = clamp(intro / INTRO), rush = 1 - (1 - (1 - k) ** 3 * (1 + 3 * k * (1 - k))) ** 1;
+    const k = clamp(intro / INTRO), rush = (1 - k) ** 3 * (1 + 3 * k * (1 - k));
     if (Math.abs(shiftTo - shift) > 1e-4) shift += (shiftTo - shift) * (1 - Math.exp(-dt * (dragging ? 18 : 3.4)));
     else shift = shiftTo;
     tint(pageHour() - 24 * rush, ctx.time);
@@ -188,13 +191,20 @@ async function wake() {
       z.base = 1 - (z.top + z.height) / view.h;
       if (z.top < 0 && z.height <= view.h * 1.2) z.base = 1 - (z.height + z.top * slide) / view.h;
       if (z.on || Math.abs(z.top) < view.h * 1.6) load(z);
-      if (z.on && z.scene) z.scene.step?.(dt, z);
+      if (z.on && z.scene) { z.scene.step?.(dt, z); if (z.name === 'keep') keepsake.step(dt, z); }
     }
+    const heard = { speed: 0, pan: 0, y: 0.5, grain: ctx.grain, size: ctx.growing, alt: sky.info.alt };
     if (!dragging) for (const h of hands.all.values()) {
       const z = zones.findLast((q) => q.on && h.cy >= q.top && h.cy < q.bottom), wet = z?.scene?.liquid ?? 0;
       const d = Math.hypot(h.x - h.px, h.y - h.py);
-      if (wet && d > 1e-5 && d < 0.6) { fluid.stir(h.px, h.py, h.x, h.y, dt, (h.touch ? 0.075 : 0.058) * wet); visit.stir(d); }
+      if (wet && d > 1e-5 && d < 0.6) {
+        fluid.stir(h.px, h.py, h.x, h.y, dt, (h.touch ? 0.075 : 0.058) * wet);
+        visit.stir(d);
+        Object.assign(heard, { speed: Math.max(heard.speed, d / dt), pan: h.x / view.aspect, y: h.y });
+      }
     }
+    ctx.sound?.frame(dt, heard);
+    ctx.grain = ctx.growing = 0;
     hands.settle(dt);
     panel.frame();
     const settling = intro < INTRO + 1.5 && !ctx.still;
@@ -265,20 +275,24 @@ async function wake() {
   }
 
   const art = {
-    ctx, zones, root,
+    ctx, zones, root, layout,
     /** Put the sun (or moon) where the visitor has dragged it: an absolute hour near the present one. */
     drag(hour) { dragging = true; const base = now(); let d = hour - base; d = ((d + 12) % 24 + 24) % 24 - 12; while (d - shiftTo > 12) d -= 24; while (d - shiftTo < -12) d += 24; shiftTo = d; visit.moved = true; ctx.ask(); },
     drop() { dragging = false; },
     nudge(hours) { shiftTo += hours; visit.moved = true; ctx.ask(); },
     home() { shiftTo = Math.round((shiftTo - 0) / 24) * 24; ctx.ask(); },
+    /** The hour at the top of the page: now, unless the visitor has moved the sun. */
+    hour: () => now() + shiftTo,
     get shifted() { return Math.abs(shiftTo - Math.round(shiftTo / 24) * 24) > 1 / 90; },
     hold(on) { ctx.still = on; root.classList.toggle('still', on); awake = 1.2; },
   };
   panel = bindPanel(art, signal);
+  keepsake = bindKeepsake(art, signal);
 
   ctx.still = calm.matches || query.has('still');
   calm.addEventListener('change', () => { art.hold(calm.matches); panel.sync(); }, { signal });
   if (ctx.still || scrollY > innerHeight * 0.4 || query.has('nointro')) { intro = INTRO + 2; root.classList.add('settled'); }
+  keepsake.show();
   layout();
   new ResizeObserver(() => layout()).observe(document.body);
   addEventListener('resize', layout, { signal });
@@ -294,6 +308,7 @@ async function wake() {
   root.classList.add('live');
   panel.sync();
   run();
+  if (keepsake.guest) document.querySelector('[data-keep]').scrollIntoView({ behavior: 'instant', block: 'center' });
   if (hot) window.__art = { ...art, ctx, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); render(); }, layout, load: () => Promise.all(zones.map(load)), input };
 
   // the pieces further down are prepared once the opening is over, one at a time

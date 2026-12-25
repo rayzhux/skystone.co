@@ -5,11 +5,13 @@ const $$ = (s, p = document) => [...p.querySelectorAll(s)];
 
 export function bindPanel(art, signal) {
   const { ctx } = art, { sky, view } = ctx;
-  const sun = $('[data-sun]'), tip = $('.sun-tip'), clock = $('[data-clock]'), tools = $('[data-tools]'), still = $('[data-still]');
-  const times = $$('[data-clock-time], [data-time]'), phase = $('[data-clock-name]'), theme = $('meta[name="theme-color"]');
+  const none = document.createElement('i'); // the smaller pages have only some of these
+  const sun = $('[data-sun]') || none, tip = $('.sun-tip') || none, clock = $('[data-clock]') || none, tools = $('[data-tools]') || none;
+  const still = $('[data-still]') || none, sound = $('[data-sound]') || none;
+  const times = $$('[data-clock-time], [data-time]'), phase = $('[data-clock-name]') || none, theme = $('meta[name="theme-color"]');
   const opt = { signal };
   const along = {};
-  let grabbed = null, shown = '';
+  let grabbed = null, shown = '', voice = null, speaker = null;
 
   // ------------------------------------------------------------ the sun
   const bodyUp = () => (sky.sun4[3] >= 0.5 ? 'sun' : 'moon');
@@ -20,6 +22,8 @@ export function bindPanel(art, signal) {
     const up = Math.max(0, Math.min(1, (over - y - 60) / 80));
     sun.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
     sun.style.setProperty('--r', `${(b[2] * view.h).toFixed(1)}px`);
+    sun.style.setProperty('--in', `${(Math.max(70, Math.min(view.w - 70, x)) - x).toFixed(1)}px`); // the tip stays on the screen
+    sun.classList.toggle('is-low', y > view.h * 0.42);
     sun.style.opacity = up;
     sun.style.visibility = up > 0 ? 'visible' : 'hidden';
   }
@@ -56,6 +60,22 @@ export function bindPanel(art, signal) {
     else scrollTo({ top: 0, behavior: ctx.still ? 'auto' : 'smooth' });
   }, opt);
   still.addEventListener('click', () => { art.hold(!ctx.still); panel.sync(); }, opt);
+  const loud = () => sound.getAttribute('aria-pressed') === 'true';
+  sound.addEventListener('click', async () => {
+    sound.setAttribute('aria-pressed', String(!loud()));
+    if (!speaker) {
+      speaker = new (window.AudioContext || window.webkitAudioContext)();
+      speaker.resume();
+      const { createSound } = await import('./sound.js');
+      voice = createSound(speaker);
+      signal.addEventListener('abort', () => voice.end());
+    }
+    if (!voice) return;                     // still loading; the first click will finish the job
+    voice.on(loud());
+    ctx.sound = loud() ? voice : null;
+    ctx.sound?.found();
+  }, opt);
+  document.addEventListener('visibilitychange', () => { if (ctx.sound) voice.hush(document.hidden); }, opt);
 
   // ------------------------------------------------------------ the pieces
   for (const b of $$('[data-show]')) {
@@ -91,6 +111,7 @@ export function bindPanel(art, signal) {
       $(`[data-scene="${name}"]`)?.style.setProperty('--p', v);
     },
     found(name) {
+      ctx.sound?.found();
       $(`[data-scene="${name}"]`)?.classList.add('is-done');
       const i = $$('[data-show]').findIndex((b) => b.dataset.show === name);
       $$('[data-index] li')[i]?.classList.add('is-done');

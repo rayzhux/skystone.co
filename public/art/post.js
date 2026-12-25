@@ -70,7 +70,8 @@ export function createPost(gl) {
       }
     },
     get scene() { return scene; },
-    finish(time, { bloom = 0.55, grain = 0.022 } = {}) {
+    /** Finish to the screen, or into a target of the same size. */
+    finish(time, { bloom = 0.55, grain = 0.022, to = null } = {}) {
       gl.disable(gl.SCISSOR_TEST);
       gl.disable(gl.BLEND);
       let s = scene;
@@ -79,7 +80,7 @@ export function createPost(gl) {
       gl.blendFunc(gl.ONE, gl.ONE);
       for (let i = LEVELS - 1; i > 0; i--) pass(up, chain[i - 1], { uTex: chain[i].tex, uTexel: [0.5 / chain[i].width, 0.5 / chain[i].height] });
       gl.disable(gl.BLEND);
-      pass(grade, null, { uScene: scene.tex, uBloom: chain[0].tex, uRes: [scene.width, scene.height], uTime: time, uAmt: bloom, uGrain: grain });
+      pass(grade, to, { uScene: scene.tex, uBloom: chain[0].tex, uRes: [scene.width, scene.height], uTime: time, uAmt: bloom, uGrain: grain });
     },
   };
 }

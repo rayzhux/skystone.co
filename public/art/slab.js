@@ -79,9 +79,10 @@ vec3 scene(vec2 uv, vec2 p){
   return c;
 }`;
 
-export function createSlab(ctx) {
+export function createSlab(ctx, zone) {
   const { gl, view } = ctx;
   const S = createScene(gl, 'slab', BODY);
+  const named = !('plain' in zone.el.dataset);     // the smaller pages have the sky without the name
   let word = null, key = '';
   const u = { uWordOn: 0, uHorizon: 0.4 };
   let ghost = 0;
@@ -104,17 +105,18 @@ export function createSlab(ctx) {
       const foot = (tall ? 86 : 78) / view.h + floor;                           // room for the line of text beneath
       let width = a - margin * 2;
       Object.assign(u, place(word, -a / 2 + margin, foot, width));
-      const room = u.uHorizon + (tall ? 0.02 : 0.05) - foot;
+      const room = u.uHorizon + (tall ? 0.02 : 0.085) - foot;
       if (u.inkH > room) { width *= room / u.inkH; Object.assign(u, place(word, -a / 2 + margin, foot, width)); }
       u.uWordFat = 1.1;
-      const q = zone.quiet;
-      u.uQuiet = q ? [q.x0, q.y0 + floor, q.x1, q.y1 + floor] : [0, 0, 0, 0];
+      u.uWordOn = named ? 1 : 0;
+      const q = zone.quiet, ground = 1 - zone.height / view.h;                  // the foot of the sheet, in slab units
+      u.uQuiet = q ? [q.x0, q.y0 + ground, q.x1, q.y1 + ground] : [0, 0, 0, 0];
       u.uGlow = tall ? 1.75 : 1;
-      ctx.sky.stage = { horizon: u.uHorizon, aspect: a, tall, ceiling: q ? q.y0 + floor : 1 };
+      ctx.sky.stage = { horizon: u.uHorizon, aspect: a, tall, ceiling: q ? q.y0 + ground : 1 };
     },
     step(dt) {
       // with nobody touching it, a slow hand passes through the stone now and then
-      if (ctx.idle > 2.5 && !ctx.reduce) {
+      if (ctx.idle > 2.5 && !ctx.still) {
         ghost += dt;
         const t = ghost % 11;
         if (t < 3.4) {

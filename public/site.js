@@ -19,7 +19,7 @@ matchMedia('(min-width: 961px)').addEventListener('change', (e) => { if (e.match
 const bar = $('[data-bar]'), hero = $('.hero');
 const parts = $$('.links a').map((a) => ({ a, el: $(a.getAttribute('href')) }));
 function place() {
-  bar.classList.toggle('is-off', scrollY > (hero ? hero.offsetHeight - 80 : 0));
+  bar.classList.toggle('is-off', !hero || scrollY > hero.offsetHeight - 80);
   let here = null;
   for (const p of parts) if (p.el && p.el.getBoundingClientRect().top < innerHeight * 0.4) here = p;
   for (const p of parts) if (p === here) p.a.setAttribute('aria-current', 'true'); else p.a.removeAttribute('aria-current');

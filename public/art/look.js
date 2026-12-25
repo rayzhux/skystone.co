@@ -38,10 +38,10 @@ vec3 scene(vec2 uv, vec2 p){
   return mix(c, pearl(l, p) * (.62 + .5 * a), in1 * tell);
 }`;
 
-export function createLook(ctx) {
+export function createLook(ctx, zone) {
   const { gl, view } = ctx;
   const S = createScene(gl, 'look', BODY);
-  const word = createWord(gl, ['Look'], { font: ctx.display, tracking: 0, size: 300 });
+  const word = createWord(gl, [zone.el.dataset.word || 'Look'], { font: ctx.display, tracking: 0, size: 300 });
   const u = { uSweep: -9, uTell: 0, uGround: [0, 0], uInside: [0, 0] };
   const far = [0, 0];                       // the distance moved, kept in full and shown in whole grains
   let dir = [1, 0], pace = 0, quiet = 0, seen = 0, done = false, sweep = -1, act = 0, lastTop = null;
@@ -70,6 +70,7 @@ export function createLook(ctx) {
       const n = Math.hypot(...dir) || 1, go = pace * 48 * dt;
       far[0] += (dir[0] / n) * go; far[1] += (dir[1] / n) * go;
       const a = far.map(Math.round);
+      ctx.grain = quiet < 0.1 || act > 0 ? pace : 0;
       u.uGround = [-a[0], -a[1]]; u.uInside = [a[0], a[1]];
       if (want && Math.abs(zone.top) < view.h * 0.5 && (quiet < 0.1 || act > 0)) seen += dt;
       ctx.progress('look', seen / 2.4);
