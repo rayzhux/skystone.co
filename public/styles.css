@@ -215,6 +215,24 @@ main, .footer { position: relative; z-index: 1; }
 .footer-disclaimer { font-size: 12.5px; line-height: 1.5; color: var(--fg-dim); text-wrap: pretty; }
 .footer-meta { display: grid; gap: 2px; font-size: 13px; color: var(--fg-soft); }
 
+/* ---------------------------------------------------------------- pages of one shot: 404 and privacy */
+.lost .scene { --hold: 0svh; }
+.lost .lede { margin-top: 1.5em; }
+.lost-way { margin-top: 2em; }
+
+html:has(.legal), .legal .curtain { background: var(--paper); }
+.is-world .legal .scene, .is-stills .legal .scene { height: auto; }
+.is-world .legal .pin, .is-stills .legal .pin, .legal .pin { position: static; display: block; height: auto; min-height: 100svh; padding: 21svh var(--pad) 48px; }
+.legal .pin > * { max-width: min(46vw, 36em); }
+.legal-date { margin-top: 1.4em; color: var(--fg-dim); }
+.legal section { margin-top: 2.6em; }
+.legal h2 { font-size: 1.12em; line-height: 1.3; letter-spacing: -0.015em; }
+.legal section p { margin-top: 0.7em; font-size: 0.95em; line-height: 1.6; color: var(--fg-soft); text-wrap: pretty; }
+.legal section a { text-underline-offset: 0.2em; }
+.legal strong { font-weight: 600; color: var(--fg); }
+.legal-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 28px; margin-top: 4.5em; font-size: 14px; color: var(--fg-dim); }
+.legal-foot a { color: var(--fg); text-underline-offset: 0.25em; }
+
 /* ---------------------------------------------------------------- nav */
 .wordmark { display: inline-flex; align-items: center; gap: 0.3em; margin-right: auto; font-size: 23px; text-decoration: none; color: var(--fg); }
 .wordmark-name { font-weight: 600; line-height: 1; letter-spacing: -0.045em; }
@@ -276,6 +294,15 @@ main, .footer { position: relative; z-index: 1; }
 .bar-eq i:nth-child(3) { animation-delay: -0.6s !important; }
 @keyframes eq { to { transform: scaleY(1); } }
 
+/* where words scroll under the two lines of controls, the sky covers them */
+.nav::before, .bar::before {
+  content: ''; position: absolute; inset: 0 0 -16px; z-index: -1; opacity: 0; pointer-events: none;
+  background: linear-gradient(var(--paper) 62%, rgba(244, 242, 238, 0)); transition: opacity 0.3s;
+}
+.bar::before { inset: -16px 0 0; background: linear-gradient(rgba(244, 242, 238, 0), var(--paper) 45%); }
+.is-riding :is(.nav, .bar)::before { opacity: 1; }
+@media (min-aspect-ratio: 19/20) { .legal .nav::before { opacity: 1; } }
+
 /* where the hand holds the stone open */
 .touch {
   position: fixed; left: 0; top: 0; z-index: 9; width: 120px; height: 120px; margin: -60px; border-radius: 50%;
@@ -304,7 +331,7 @@ main, .footer { position: relative; z-index: 1; }
 }
 @media (max-width: 560px) {
   :root { --top: 64px; --bar: 56px; }
-  .nav-cta { display: none; }
+  .home .nav-cta { display: none; }
   .hero-place { top: 20px; }
   .bar-label { display: none; }
   .bar-sound { min-width: 44px; }
@@ -336,12 +363,8 @@ main, .footer { position: relative; z-index: 1; }
   .is-world .contact .scene, .is-stills .contact .scene, .is-world .footer, .is-stills .footer { height: auto; }
   .is-world .contact .pin, .is-stills .contact .pin, .is-world .footer .pin, .is-stills .footer .pin { position: relative; height: auto; min-height: 100svh; }
   .is-world .contact .pin, .is-stills .contact .pin { padding-top: 49svh; }
-  .nav::before, .bar::before {
-    content: ''; position: absolute; inset: 0 0 -16px; z-index: -1; opacity: 0; pointer-events: none;
-    background: linear-gradient(var(--paper) 62%, rgba(244, 242, 238, 0)); transition: opacity 0.3s;
-  }
-  .bar::before { inset: -16px 0 0; background: linear-gradient(rgba(244, 242, 238, 0), var(--paper) 45%); }
-  .is-riding .nav::before, .is-riding .bar::before { opacity: 1; }
+  .is-world .legal .pin, .is-stills .legal .pin { position: relative; padding-top: 53svh; }
+  .legal .pin > * { max-width: 34em; }
   .is-world .footer .pin, .is-stills .footer .pin { padding-top: 56svh; justify-content: flex-start; }
 }
 @media (max-height: 560px) and (min-aspect-ratio: 19/20) {

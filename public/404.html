@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <title>Page not found — Skystone Partners</title>
   <meta name="theme-color" content="#0B0C10" />
   <meta name="robots" content="noindex" />
@@ -10,24 +10,38 @@
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
+  <script>document.documentElement.classList.add('js');</script>
 </head>
-<body>
+<body class="lost">
 
-<header class="privacy-top">
+<!-- One shot of the film: the stone has gone up into the cloud, and drifts in and out of it. -->
+<div class="world" aria-hidden="true">
+  <canvas class="world-canvas"></canvas>
+  <div class="world-stills"></div>
+  <div class="curtain"><i></i></div>
+  <div class="touch" data-touch></div>
+</div>
+
+<header class="nav">
   <a href="/" class="wordmark" aria-label="Skystone Partners, home">
     <span class="wordmark-name">Skystone</span><span class="wordmark-sun" aria-hidden="true"></span>
   </a>
-  <a class="privacy-back" href="/">← Back to skystone.co</a>
 </header>
 
-<main class="privacy">
-  <p class="kicker kicker-dark"><span class="kicker-n">404</span> Not found</p>
-  <h1 class="display">This page <em>isn’t here.</em></h1>
-  <p class="privacy-updated">The address may have changed, or the page never existed.</p>
-  <p><a class="btn-sun" href="/">Go to skystone.co <span aria-hidden="true">→</span></a></p>
+<main>
+  <section class="scene" data-from="8.33" data-to="8.33" data-drift="0.03" data-still="lost">
+    <div class="pin">
+      <div class="side">
+        <h1 class="display">This page <em>isn’t here.</em></h1>
+        <p class="lede">The address may have changed, or the page never existed.</p>
+        <p class="lost-way"><a class="btn" href="/">Go to skystone.co <span aria-hidden="true">→</span></a></p>
+      </div>
+    </div>
+  </section>
 </main>
 
+<script type="module" src="/world/main.js"></script>
 </body>
 </html>

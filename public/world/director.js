@@ -216,7 +216,6 @@ export function direct(t, clock, view) {
 
   // ---------------------------------------------------------------- matter: which form, or which two and how far between
   const whole = sstep(4.5, 5.0, t);
-  const open = Math.max(track(t, [[1.05, 0], [1.55, 0.42], [2.02, 0.8], [2.4, 1.2]]) * (1 - sstep(2.9, 3.2, t)), hold * window01(t, -1, -0.5, 0.9, 1.4) * 0.62);
   const rings7 = Array.from({ length: 7 }, (_, j) => {
     const a = sstep(4.95, 5.42, t);
     const tilt = qmul(quat([0, 1, 0], (j * Math.PI) / 7 + clock * 0.02 * (1 - a)), quat([1, 0, 0], (58 + (j % 3) * 11) * DEG));
@@ -226,13 +225,15 @@ export function direct(t, clock, view) {
     return q.map((v) => v / l);
   });
   const small = lerp(1, 0.56, whole) * lerp(1, 1 / 0.56, sstep(7.35, 8.0, t));
+  const pry = hold * (1 - window01(t, 0.95, 1.45, 4.8, 5.2)) * (1 - window01(t, 12.2, 12.4, 13.7, 13.9)); // a long press opens it, wherever it is whole
+  const open = Math.max(track(t, [[1.05, 0], [1.55, 0.42], [2.02, 0.8], [2.4, 1.2]]) * (1 - sstep(2.9, 3.2, t)), pry * 0.62);
   const divide = sstep(12.35, 13.0, t) * (1 - sstep(13.32, 13.74, t));
   const hover = track(t, [[6.5, 0], [7, 2.6], [7.4, 2.6], [8, 0]]);
   const turnAt = clock * 0.05 + t * 0.9, scan = lerp(-7.1, 7.1, sstep(5.58, 6.14, t));
   const cols = view.columns || 96, cell = view.cell || 0.24;
   const par = {
     home: [open, 3.4, 1.5, 1, 0, 0, 0, 0, 0, 0, 0, 0],
-    again: [0, 3.4, 1.5, small, 0, hover, 0, divide, 0, 0, 0, 0],
+    again: [pry * 0.55, 3.4, 1.5, small, 0, hover, 0, divide, 0, 0, 0, 0],
     spiral: [9.4, 2.6, clock * 0.035 + (t - 3) * 0.7, 3.2, 1.05, 0.74, 0, 0, 0, 0, 0, 0],
     flow: [15, 4.6, lerp(-19, 21, sstep(3.6, 4.36, t)), 3.4, 1.7, 0.16, 2.2, 40, clock * 0.012 + t * 0.35, 0, 0, 0],
     rings: [4.1, 9.2, sstep(4.95, 5.42, t), turnAt, turnAt * 1.6, 0, 0, 0, 0, 0, 0, 0],
@@ -272,8 +273,8 @@ export function direct(t, clock, view) {
 
   // the light inside: a coal when it is closed, a hearth when it opens
   const ember = track(t, [[0, 0.34], [0.75, 0.3], [1.1, 0.9], [2.0, 1.9], [2.6, 2.6], [3.0, 1.15], [3.6, 0.9], [4.2, 0.1], [4.8, 0.1], [5.2, 0.5], [6, 0.55], [6.6, 0.4], [7.2, 0.35], [8, 0.4], [10, 0.7], [11.3, 0.8], [11.8, 0.55], [13, 0.5], [15, 0.3]]);
-  const core = { power: ember + hold * 1.6 * window01(t, -1, -0.5, 1, 1.5), col: [2.2, 0.92, 0.27], reach: track(t, [[0, 1.6], [2, 2.0], [3, 2.6], [5, 1.4], [15, 1.4]]), pos: [0, hover * whole, 0] };
-  const seam = Math.max(track(t, [[0, 0.3], [0.7, 0.35], [1.0, 0.7], [1.6, 0.8], [2.4, 0.5], [4.9, 0.25], [6, 0.35], [7, 0.3], [9, 0.3], [11, 0.4], [12, 0.12], [13, 0], [15, 0.05]]), hold * 0.9);
+  const core = { power: ember + pry * 1.6, col: [2.2, 0.92, 0.27], reach: track(t, [[0, 1.6], [2, 2.0], [3, 2.6], [5, 1.4], [15, 1.4]]), pos: [0, hover * whole, 0] };
+  const seam = Math.max(track(t, [[0, 0.3], [0.7, 0.35], [1.0, 0.7], [1.6, 0.8], [2.4, 0.5], [4.9, 0.25], [6, 0.35], [7, 0.3], [9, 0.3], [11, 0.4], [12, 0.12], [13, 0], [15, 0.05]]), pry * 0.9);
 
   // ---------------------------------------------------------------- words
   const letters = [];
