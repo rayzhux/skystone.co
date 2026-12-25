@@ -132,8 +132,9 @@ const groups = {
       await page.context().close();
     }
     const names = ['index.html', '404.html', 'privacy/index.html'].flatMap((f) => [...fs.readFileSync(path.join(PUBLIC, f), 'utf8').matchAll(/data-still="([^"]+)"/g)].map((m) => m[1]));
-    const missing = ['wide', 'mid', 'tall'].flatMap((s) => [...new Set(names)].map((n) => `${s}/${n}.webp`)).filter((f) => !fs.existsSync(path.join(PUBLIC, 'stills', f)));
-    ok(!missing.length, `every scene has its three stills${missing.length ? ': missing ' + missing.join(', ') : ''}`);
+    const files = ['wide', 'mid', 'tall'].flatMap((s) => [...new Set(names)].map((n) => `${s}/${n}.webp`)).concat(['pano', 'full'].flatMap((s) => [`${s}/hero.webp`, `${s}/day.webp`]));
+    const missing = files.filter((f) => !fs.existsSync(path.join(PUBLIC, 'stills', f)));
+    ok(!missing.length, `every scene has all its stills${missing.length ? ': missing ' + missing.join(', ') : ''}`);
   },
 
   /** the other pages, and what the head of the home page points to */

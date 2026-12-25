@@ -19,9 +19,8 @@ const CHORDS = [
   [11.4, 'D2', ['D3', 'F#3', 'A3', 'C#4', 'E4'], ['D6', 'F#6', 'A6', 'E6', 'C#6']],
 ];
 
-/** offline: a context to render into, for exporting the film */
-export function createScore(offline) {
-  const ac = offline || new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+/** ac: an open AudioContext, or an OfflineAudioContext to export the film */
+export function createScore(ac) {
   const node = (type, set = {}, ...to) => {
     const n = ac[`create${type}`]();
     for (const [k, v] of Object.entries(set)) if (n[k] instanceof AudioParam) n[k].value = v; else n[k] = v;
@@ -114,7 +113,7 @@ export function createScore(offline) {
 
   let live = false, was = null, told = 0, next = 0;
   return {
-    on() { live = true; if (!offline) ac.resume(); master.gain.setTargetAtTime(0.85, ac.currentTime, 0.5); },
+    on() { live = true; if (ac.close) ac.resume(); master.gain.setTargetAtTime(0.85, ac.currentTime, 0.5); },
     off() { live = false; master.gain.setTargetAtTime(0, ac.currentTime, 0.12); setTimeout(() => { if (!live) ac.suspend(); }, 900); },
     /** the tab went away, or came back */
     hush(yes) { if (live) { if (yes) ac.suspend(); else ac.resume(); } },

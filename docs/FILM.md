@@ -89,7 +89,8 @@ Query parameters, for looking at one thing at a time:
 
 - **Reduced motion, data saver, no WebGL2, software rendering, a lost context, or a machine that cannot keep up**: one
   still picture per scene, from `public/stills/`, cross-faded as the page scrolls. Three shapes are kept so that no
-  window has to crop a composition: `wide` (16:10), `mid` (4:5) and `tall` (phones).
+  window has to crop a composition: `wide` (16:10), `mid` (4:5) and `tall` (phones). The first and last scenes, which
+  carry the name, have two more: `pano` and `full`.
 - **No JavaScript, or a script that does not arrive**: plain text over a sky that goes from ink to paper.
 - **Print**: black on white.
 

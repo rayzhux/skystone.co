@@ -87,8 +87,9 @@ Every scene is pinned to one window while the film passes behind it.
 6. **Contact** · the email button, copy button, office, hours (with live open or closed status) and languages
 7. **Daylight** · the name again, the line, the disclaimer, the legal name and the privacy link
 
-- **Wide windows** keep the words left and the subject right. **Tall ones** (narrower than 19:20) keep the subject up
-  and the words under it; the film reframes itself at the same line (`wide` in `world/director.js`).
+- **Wide windows** keep the words left and the subject right. **Tall ones** (narrower than 19:20, or less than 760 px
+  wide) keep the subject up and the words under it; the film reframes itself at the same line (`STACKED` in
+  `world/main.js`).
 - **The film leaves room for the words.** The page measures how tall its text at the foot of the frame is and the
   first shot, the last shot and the names of the disciplines stand clear of it.
 - **More words than window.** On phones Contact and the footer scroll on, and the picture rides up with them.

@@ -1,6 +1,7 @@
 // Render the still pictures from the film itself: one per scene, in three shapes, for browsers that cannot or should
 // not run it live, and the card that links show when they are shared.
 //   public/stills/{wide,mid,tall}/<scene>.webp      the scene names are the data-still attributes in the pages
+//   public/stills/{pano,full}/{hero,day}.webp       two more for the scenes that carry the name
 //   public/stills/og.jpg                            1200 x 630
 //
 // Usage: node tools/stills.mjs [shape ...] [scene ...]     everything, or only the named shapes and scenes
@@ -8,7 +9,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PUBLIC, base, launch, openHeld } from './lib.mjs';
 
-const SHAPES = { wide: [1800, 1125], mid: [1200, 1500], tall: [900, 1860] };
+// drawn for a small window and enlarged, so that the picture leaves room for the words of small windows too
+const SHAPES = { pano: [1200, 649, 1.5], wide: [1200, 750, 1.5], full: [960, 800, 1.5], mid: [800, 1000, 1.5], tall: [450, 930, 2] };
+const EXTRA = ['pano', 'full'];
 const SECONDS = 12; // on the clock of everything that moves by itself
 
 // the scenes of every page, and the film time each one rests on
@@ -38,8 +41,10 @@ const save = (file, data) => {
 };
 
 for (const shape of shapes) {
-  const [w, h] = SHAPES[shape], { page, context } = await openHeld(browser, server.url, { w, h, bare: true });
-  for (const name of names) save(`${shape}/${name}.webp`, await shoot(page, scenes.get(name), {}, 'image/webp', 0.84));
+  const mine = names.filter((n) => !EXTRA.includes(shape) || scenes.get(n) < 0.4 || scenes.get(n) > 14.6);
+  if (!mine.length) continue;
+  const [w, h, scale] = SHAPES[shape], { page, context } = await openHeld(browser, server.url, { w, h, scale, bare: true });
+  for (const name of mine) save(`${shape}/${name}.webp`, await shoot(page, scenes.get(name), {}, 'image/webp', 0.84));
   await context.close();
 }
 if (!asked.length || asked.includes('og')) {

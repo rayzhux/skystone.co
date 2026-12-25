@@ -112,13 +112,13 @@ const SHOTS = [
 ];
 const FEET = [0.16, 0.2, 0.2];
 let frame = null, key = ''; // the shot list resolved for one frame shape
-/** aspect: width / height. feet: the share of the frame the page needs at its foot in the first shot, in the last, and
- *  under the name of a discipline */
-function plan({ aspect, feet = FEET }) {
-  const is = `${aspect.toFixed(4)} ${feet.map((f) => f.toFixed(3))}`;
+/** aspect: width / height. stacked: the words stand under the subject, not beside it. feet: the share of the frame the
+ *  page needs at its foot in the first shot, in the last, and under the name of a discipline */
+function plan({ aspect, stacked, feet = FEET }) {
+  const is = `${aspect.toFixed(4)} ${stacked} ${feet.map((f) => f.toFixed(3))}`;
   if (frame && key === is) return frame;
   key = is;
-  const wide = clamp((aspect - 0.7) / 0.5), H = heroFrame(wide, aspect, lerp(-0.17, -0.42, wide), feet[0]), e = H.eye, d = H.dist;
+  const wide = clamp((aspect - 0.7) / 0.5) * (stacked ? 0.5 : 1), H = heroFrame(wide, aspect, lerp(-0.17, -0.42, wide), feet[0]), e = H.eye, d = H.dist;
   const E = heroFrame(wide, aspect, lerp(0.06, -0.27, wide), feet[1], true); // the last frame: the same, with room under the name
   const face = (h, t) => ({ t, pos: [0, h.eye, h.dist], at: [0, h.eye, 0], lens: h.fov, shift: [0, h.horizon], roll: 0 });
   const lean = { t: 0.45, pos: v3.lerp([0, e, d], sph([-15, -4, 25]), 0.62), at: [0, e * 0.42, 0], lens: lerp(46, 32, wide), shift: [0.1 * wide, H.horizon * 0.45], roll: 0 };
@@ -154,7 +154,7 @@ function plan({ aspect, feet = FEET }) {
 /** where the four parts of the stone stand when it divides, in fractions of the frame (-1..1), for the page to label */
 export function quarterSpots(view) {
   const { wide } = plan(view);
-  return wide > 0.5 ? [-0.6825, -0.2275, 0.2275, 0.6825].map((x) => [x, 0.06]) : [[-0.47, 0.51], [0.47, 0.51], [-0.47, -0.26], [0.47, -0.26]];
+  return wide > 0.5 ? [-0.6825, -0.2275, 0.2275, 0.6825].map((x) => [x, 0.06]) : [[-0.47, 0.47], [0.47, 0.47], [-0.47, -0.3], [0.47, -0.3]];
 }
 
 /** where a discipline's name is set, and how large; pair: its two lines, with their widths in ems */
@@ -175,7 +175,7 @@ export const printed = (c) => c.map((v) => Math.round((1 - Math.exp(-v)) ** (1 /
 
 /**
  * t: film time. clock: seconds, for everything that moves on its own.
- * view: { aspect, feet, stone, words, pointer: { x, y, ray, push }, hold, gate, rise, ride, columns, cell, fade, fadeCol }
+ * view: { aspect, stacked, feet, stone, words, pointer: { x, y, ray, push }, hold, gate, rise, ride, columns, cell, fade, fadeCol }
  * ride: how far the picture is pushed up, in half frames, where the page scrolls on over a shot that stands still
  */
 export function direct(t, clock, view) {
@@ -340,8 +340,9 @@ export function direct(t, clock, view) {
     flare: track(t, [[0, 1.2], [0.6, 1.6], [1.4, 1.1], [2.5, 0.8], [7, 1.0], [10, 1.2], [11, 0.8], [11.6, 0], [15, 0]]),
     rays: track(t, [[0, 0.06], [0.8, 0.26], [1.4, 0.24], [2.4, 0.18], [3, 0.12], [7, 0.16], [9, 0.14], [11, 0.1], [11.6, 0], [15, 0]]),
     fringe: 0.012 * (1 - day) + 0.065 * window01(t, 2.1, 2.5, 2.6, 3.0), zoom: 0.1 * window01(t, 2.1, 2.45, 2.55, 2.9) + 0.05 * window01(t, 8.1, 8.4, 8.45, 8.8),
-    // on a tall frame the words stand at the foot of the picture, so it is held back there
+    // the picture is held back where the words stand: at the foot of a tall frame, at the left of a wide one
     grad: [track(t, [[0, 0.64], [0.8, 0.46]]), track(t, [[0, 0.88], [0.8, 0.74]]), track(t, [[0, 0.6], [1, 0.62], [9.2, 0.62], [10, 0.8], [10.5, 0.5], [10.9, 0]]) * (1 - wide)],
+    side: track(t, [[9, 0], [9.75, 0.4], [10, 0.62], [10.2, 0.5], [10.5, 0]]) * wide,
     gate: view.gate ?? 1, gateAt: [0.5, 0.5 + H.horizon * 0.5],
     fadeCol: view.fadeCol || [0.043, 0.047, 0.063], fade: view.fade || 0,
   };

@@ -122,6 +122,7 @@ uniform vec3 uShade, uLight, uStreakTint;
 uniform float uSat;
 uniform vec2 uGateAt;
 uniform vec3 uGrad;       // a graduated filter over the foot of the frame: from, to, how much
+uniform float uSide;      // and one over its left half
 out vec4 o;
 float hash12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec3 pick(vec2 uv) {
@@ -154,7 +155,7 @@ void main() {
     float line = exp(-e.y * 330.0) * exp(-e.x * 2.4) + 0.10 * exp(-e.y * 60.0) * exp(-e.x * 3.4);
     c += uStreakTint * line * seen * uSunAt.z;
   }
-  c *= 1.0 - uGrad.z * smoothstep(uGrad.x, uGrad.y, 1.0 - vUv.y);
+  c *= (1.0 - uGrad.z * smoothstep(uGrad.x, uGrad.y, 1.0 - vUv.y)) * (1.0 - uSide * smoothstep(0.55, 0.05, vUv.x));
   // tone curve: mostly per channel, so hot amber rolls through gold to white the way film does
   c = max(c, 0.0) * uLook.x;
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -244,6 +245,6 @@ export function develop(gl, P, L, scene, look, out, outW, outH, vao) {
     uLook: [look.exposure, look.contrast, look.vignette, look.grain],
     uFx: [look.fringe, look.zoom, look.gate, look.time],
     uFade: [...look.fadeCol, look.fade],
-    uShade: look.shade, uLight: look.light, uStreakTint: look.streakTint, uSat: look.saturation, uGateAt: look.gateAt || [0.5, 0.5], uGrad: look.grad || [0, 1, 0],
+    uShade: look.shade, uLight: look.light, uStreakTint: look.streakTint, uSat: look.saturation, uGateAt: look.gateAt || [0.5, 0.5], uGrad: look.grad || [0, 1, 0], uSide: look.side || 0,
   });
 }

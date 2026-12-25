@@ -8,7 +8,7 @@ const PARTS = '.hero-place, .hero-title, .hold, .display, .lede, .prose > p, .fa
 export function createTimeline() {
   const scenes = [...document.querySelectorAll('.scene')].map((el) => ({
     el, pin: el.querySelector('.pin'), from: +el.dataset.from, to: +el.dataset.to, still: el.dataset.still,
-    day: el.classList.contains('day'), set: el.matches('.discipline, .clients .scene'), parts: [...el.querySelectorAll(PARTS)], a: 0, b: 0, key: '',
+    day: el.classList.contains('day'), set: el.matches('.hero, .discipline, .clients .scene'), parts: [...el.querySelectorAll(PARTS)], a: 0, b: 0, key: '',
   }));
   let vh = innerHeight, max = 1, plain = false;
 

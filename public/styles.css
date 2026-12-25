@@ -18,7 +18,7 @@
   --veil: rgba(11, 12, 16, 0.86);
   --halo: 0 0 1.2em rgba(11, 12, 16, 0.6), 0 0 0.3em rgba(11, 12, 16, 0.35);
 
-  --pad: clamp(20px, 4.5vw, 96px);
+  --pad: max(clamp(20px, 4.5vw, 96px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   --top: 76px;
   --bar: 64px;
   --display: clamp(42px, min(6.4vw, 11.6svh), 124px);
@@ -100,6 +100,7 @@ button { font: inherit; color: inherit; letter-spacing: inherit; background: non
 }
 .is-day .world::after { opacity: 0; }
 .world-stills img { object-fit: cover; opacity: 0; transition: opacity 0.9s ease; }
+.world-stills img.is-named { object-position: 50% 100%; } /* the words at its foot are placed from the bottom, so is the picture */
 .world-stills img.is-on { opacity: 1; }
 
 /* While the film loads, first light draws its horizon; the picture then opens from that line. */
@@ -136,13 +137,13 @@ main, .footer { position: relative; z-index: 1; }
 
 /* 0 · before dawn */
 .is-world .hero .pin, .is-stills .hero .pin { justify-content: flex-end; }
-.hero-place { position: absolute; left: var(--pad); top: 26px; font-size: 15px; font-weight: 500; line-height: 1.6; }
+.hero-place { position: absolute; left: var(--pad); top: calc(26px + env(safe-area-inset-top, 0px)); font-size: 15px; font-weight: 500; line-height: 1.6; }
 .hero-foot { display: flex; align-items: flex-end; gap: 28px clamp(32px, 6vw, 120px); }
 .hero-title { max-width: 25em; font-size: clamp(19px, 11px + 0.8vw, 30px); font-weight: 500; line-height: 1.32; letter-spacing: -0.014em; }
 .hero-title em { font-weight: inherit; }
 .hold {
   display: inline-flex; align-items: center; gap: 14px; flex: none;
-  min-height: 44px; font-size: 15px; text-shadow: var(--halo);
+  min-height: 44px; font-size: 15px; white-space: nowrap; text-shadow: var(--halo);
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .hold i {
@@ -242,7 +243,7 @@ html:has(.legal), .legal .curtain { background: var(--paper); }
 .nav {
   position: fixed; inset: 0 0 auto; z-index: 20;
   display: flex; align-items: center; gap: clamp(20px, 2.4vw, 40px);
-  height: var(--top); padding: 0 var(--pad);
+  height: calc(var(--top) + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) var(--pad) 0;
   color: var(--fg);
   transition: color 0.5s;
 }
@@ -264,7 +265,7 @@ html:has(.legal), .legal .curtain { background: var(--paper); }
 .bar {
   position: fixed; inset: auto 0 0; z-index: 10;
   display: flex; align-items: center; gap: clamp(12px, 1.6vw, 24px);
-  height: var(--bar); padding: 0 var(--pad); padding-bottom: env(safe-area-inset-bottom);
+  height: calc(var(--bar) + env(safe-area-inset-bottom, 0px)); padding: 0 var(--pad) env(safe-area-inset-bottom, 0px);
   color: var(--fg);
   font-size: 13px;
   animation: arrive 1.2s 2.2s both;
@@ -302,7 +303,7 @@ html:has(.legal), .legal .curtain { background: var(--paper); }
   background: linear-gradient(var(--paper) 62%, rgba(244, 242, 238, 0)); transition: opacity 0.3s;
 }
 .bar::before { inset: -16px 0 0; background: linear-gradient(rgba(244, 242, 238, 0), var(--paper) 45%); }
-.is-riding :is(.nav, .bar)::before { opacity: 1; }
+.is-riding :is(.nav, .bar)::before, .is-stills.is-last .nav::before { opacity: 1; }
 @media (min-aspect-ratio: 19/20) { .legal .nav::before { opacity: 1; } }
 
 /* where the hand holds the stone open */
@@ -334,12 +335,12 @@ html:has(.legal), .legal .curtain { background: var(--paper); }
 @media (max-width: 560px) {
   :root { --top: 64px; --bar: 56px; }
   .home .nav-cta { display: none; }
-  .hero-place { top: 20px; }
+  .hero-place { top: calc(20px + env(safe-area-inset-top, 0px)); }
   .bar-label { display: none; }
   .bar-sound { min-width: 44px; }
 }
-/* the subject moves up, the words go under it: the same line as in director.js */
-@media (max-aspect-ratio: 19/20) {
+/* the subject moves up, the words go under it: the same line as STACKED in main.js */
+@media (max-aspect-ratio: 19/20), (max-width: 760px) and (min-height: 481px) {
   :root { --display: clamp(40px, min(11.6vw, 7svh), 92px); --title: clamp(34px, min(9.4vw, 5.6svh), 76px); }
   .is-world .pin, .is-stills .pin { justify-content: flex-end; padding-bottom: calc(var(--bar) + 3svh); }
   .curtain i { top: 60svh; }
@@ -352,12 +353,12 @@ html:has(.legal), .legal .curtain { background: var(--paper); }
   .facts { grid-template-columns: 1fr 1fr; justify-content: stretch; gap: 28px 24px; }
   .discipline p { max-width: 28em; line-height: 1.44; }
   .is-world .discipline p { margin-top: 0.7em; }
-  .is-world .client-list, .is-stills .client-list { left: 3vw; right: 3vw; top: 34.5svh; grid-template-columns: 1fr 1fr; grid-auto-rows: 39svh; }
+  .is-world .client-list, .is-stills .client-list { left: 3vw; right: 3vw; top: 36.5svh; grid-template-columns: 1fr 1fr; grid-auto-rows: 38.5svh; }
   .clients .display { font-size: min(9.4vw, 6svh); }
   .client-list h3 { font-size: 1em; }
   .client-list p { font-size: 0.86em; line-height: 1.4; }
   .client-list li { padding: 0 2.5vw; }
-  .is-world .clients .pin, .is-stills .clients .pin { padding-top: calc(var(--top) + 1svh); }
+  .is-world .clients .pin, .is-stills .clients .pin { padding-top: calc(var(--top) - 4px); }
   .footer-foot { grid-template-columns: 1fr; gap: 14px; }
   .footer-disclaimer { font-size: 12px; line-height: 1.45; }
   .footer-meta { font-size: 12.5px; }
@@ -369,10 +370,15 @@ html:has(.legal), .legal .curtain { background: var(--paper); }
   .legal .pin > * { max-width: 34em; }
   .is-world .footer .pin, .is-stills .footer .pin { padding-top: 56svh; justify-content: flex-start; }
 }
-@media (max-height: 560px) and (min-aspect-ratio: 19/20) {
+/* a low window: what does not fit under the last button scrolls on here too */
+@media (max-height: 660px) and (min-aspect-ratio: 19/20) and (min-width: 761px), (max-height: 480px) and (min-aspect-ratio: 19/20) {
+  .is-world .contact .scene, .is-stills .contact .scene { height: auto; }
+  .is-world .contact .pin, .is-stills .contact .pin { position: relative; height: auto; min-height: 100svh; padding-top: calc(var(--top) + 4svh); }
+}
+@media (max-height: 560px) and (min-aspect-ratio: 19/20) and (min-width: 761px), (max-height: 480px) and (min-aspect-ratio: 19/20) {
   :root { --top: 52px; --bar: 44px; --display: clamp(30px, 11svh, 52px); --title: clamp(26px, 9svh, 44px); }
   body { font-size: 15px; line-height: 1.42; }
-  .contact-details, .hero-place { display: none; }
+  .hero-place { display: none; }
   .bar-track, .bar-btn { height: 40px; }
   .bar-marks { display: none; }
 }
@@ -392,7 +398,7 @@ html:not(.is-world, .is-stills) .scene { padding: 12vh 0; }
 html:not(.is-world, .is-stills) .hero { padding: 40vh 0 12vh; }
 html:not(.is-world, .is-stills) .pin { padding-top: 0; padding-bottom: 0; }
 html:not(.is-world, .is-stills) .client-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(15em, 1fr)); gap: 2em; margin-top: 3em; }
-html:not(.is-world, .is-stills) .hero-place { display: none; }
+html:not(.is-world, .is-stills) .hero-place { position: static; margin-bottom: 1.2em; }
 html:not(.is-world, .is-stills) .nav { position: absolute; }
 
 /* one held moment, for the tools */
@@ -408,6 +414,11 @@ html:not(.is-world, .is-stills) .nav { position: absolute; }
   html, body, body.home { background: #fff !important; color: #000; }
   .scene { --fg: #000; --fg-soft: #000; --fg-dim: #333; --halo: none; height: auto !important; padding: 1em 0; break-inside: avoid; }
   .pin { position: static !important; height: auto !important; min-height: 0 !important; padding: 0 !important; }
-  .client-list, .discipline .caption { position: static !important; }
+  .scene * { opacity: 1 !important; transform: none !important; }
+  .hero-place, .client-list, .discipline .caption { position: static !important; }
+  .hero-foot, .footer-foot, .client-list { display: block !important; text-align: left !important; }
+  .client-list li { padding: 0 !important; margin-top: 1em; }
+  .btn { min-height: 0; padding: 0; background: none; color: #000; box-shadow: none; }
+  .btn-quiet { display: none; }
   .discipline h3 { position: static !important; width: auto !important; height: auto !important; clip-path: none !important; }
 }

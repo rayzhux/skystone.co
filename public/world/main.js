@@ -17,6 +17,7 @@ const $ = (s) => document.querySelector(s);
 const root = document.documentElement, query = new URLSearchParams(location.search);
 const canvas = $('.world-canvas'), curtain = $('.curtain'), words = [$('main'), $('.footer')].filter(Boolean);
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const STACKED = matchMedia('(max-aspect-ratio: 19/20), (max-width: 760px) and (min-height: 481px)'); // words under the subject, as in styles.css
 const held = query.has('t') ? +query.get('t') : null;
 const timeline = createTimeline();
 let stone = stoneFrom(location.hash) || stoneNow();
@@ -49,6 +50,7 @@ function wearTheSky(t, sky) {
 }
 
 // ---------------------------------------------------------------- stills
+const NAMED = [['mid', 0.8], ['full', 1.2], ['wide', 1.6], ['pano', 1.85]];
 function showStills() {
   root.classList.remove('is-world', 'is-holding');
   root.classList.add('is-stills');
@@ -61,10 +63,12 @@ function showStills() {
   let now = '';
   const paint = () => {
     const y = scrollY, s = timeline.sceneAt(y), aspect = innerWidth / innerHeight, named = s.from < 0.4 || s.from > 14.6;
-    // the two pictures that carry the name keep all of it in view, so a squarish window gets the squarish picture
-    const shape = aspect < 0.62 ? 'tall' : aspect < (named ? 1.2 : 0.95) ? 'mid' : 'wide', id = `${shape}/${s.still}`;
+    // the two pictures that carry the name keep all of it in view: more shapes, and never one much wider than the window
+    const shape = named ? NAMED.filter(([, a]) => aspect * 1.08 >= a).pop()?.[0] || 'tall' : aspect < 0.62 ? 'tall' : STACKED.matches ? 'mid' : 'wide';
+    const id = `${shape}/${s.still}`;
     root.classList.toggle('is-day', s.day);
     root.classList.toggle('is-named', s.from > 0.4 && s.from < 15);
+    root.classList.toggle('is-last', s.from >= 15);
     root.style.backgroundColor = s.day ? '#F4F2EE' : '#0B0C10';
     timeline.present(y);
     controls.follow(y);
@@ -73,6 +77,7 @@ function showStills() {
     if (!shown.has(id)) {
       const img = new Image();
       img.alt = '';
+      img.className = named ? 'is-named' : '';
       img.decoding = 'async';
       img.src = new URL(`../stills/${id}.webp`, import.meta.url).href;
       box.append(img);
@@ -154,7 +159,7 @@ const controls = (() => {
   const bar = $('[data-bar]'), track = $('[data-track]'), sun = $('[data-sun]'), marks = $('[data-marks]'), play = $('[data-play]'), sound = $('[data-sound]');
   if (!bar) return { show() {}, layout() {}, hush() {}, hear() {}, playing() {}, follow() {} };
   const chapters = [...document.querySelectorAll('.nav-links a')].map((a) => ({ name: a.textContent.trim(), el: document.getElementById(a.hash.slice(1)) }));
-  let score = null, last = -1;
+  let air = null, score = null, last = -1;
   const layout = () => {
     marks.replaceChildren(...chapters.map((c) => {
       c.at = timeline.restOf(c.el).y / timeline.max;
@@ -180,8 +185,12 @@ const controls = (() => {
     const on = sound.getAttribute('aria-pressed') !== 'true';
     sound.setAttribute('aria-pressed', String(on));
     $('.bar-label').textContent = on ? 'Sound on' : 'Sound off';
-    if (on && !score) score = (await import('./score.js')).createScore();
-    score?.[on ? 'on' : 'off']();
+    if (!air) { // some browsers only let the click itself start sound, not what loads after it
+      air = new (window.AudioContext || window.webkitAudioContext)();
+      air.resume();
+      score = (await import('./score.js')).createScore(air);
+    }
+    score?.[sound.getAttribute('aria-pressed') === 'true' ? 'on' : 'off'](); // it may have been pressed again meanwhile
   });
   return {
     show() { bar.hidden = false; layout(); },
@@ -225,6 +234,7 @@ async function goLive() {
     sized = [w, h];
     world.resize(w, h);
     view.aspect = w / h;
+    view.stacked = STACKED.matches;
     if (!captions.length) return;
     // the film leaves room at the foot of the frame for whatever the page puts there
     const pin = $('.pin').offsetHeight, bar = parseFloat(getComputedStyle(root).getPropertyValue('--bar')), most = Math.max(...captions.map((c) => c.offsetHeight));
@@ -283,7 +293,7 @@ async function goLive() {
     keep.hidden = false;
     label();
     $('[data-stone-save]').addEventListener('click', async (e) => {
-      const picture = world.still((aspect) => direct(1.02, 12, { ...view, aspect, gate: 1, hold: 0, fade: 0, ride: 0, pointer: null, words: null }), 1080, 1350);
+      const picture = world.still((aspect) => direct(1.02, 12, { ...view, aspect, stacked: false, gate: 1, hold: 0, fade: 0, ride: 0, pointer: null, words: null }), 1080, 1350);
       draw();
       await give(await card(picture, stone), stone);
       note(e.target, 'Saved');
@@ -343,12 +353,19 @@ async function goLive() {
     progress(0.86 + 0.14 * clamp((t === home ? 14 : t) / 14));
     await new Promise((r) => { requestAnimationFrame(r); setTimeout(r, 60); });
   }
-  // then time one, start at a size this machine can keep up with, and leave it to the stills where none will do
-  const anyGpu = query.get('gpu') === 'any', { gl } = world;
+  const anyGpu = query.get('gpu') === 'any', { gl } = world, px = new Uint8Array(4), thirds = [0.1, 0.5, 0.9];
+  // a driver that accepts everything and draws nothing can only be caught by looking
+  const lit = (x, y) => {
+    gl.readPixels(Math.floor(x * gl.drawingBufferWidth), Math.floor(y * gl.drawingBufferHeight), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return px[0] + px[1] + px[2] > 6;
+  };
+  draw();
+  if (!thirds.some((x) => thirds.some((y) => lit(x, y)))) throw new Error('nothing was drawn');
+  // time one frame, start at a size this machine can keep up with, and leave it to the stills where none will do
   const time = () => {
     const from = performance.now();
     for (let i = 0; i < 2; i++) draw();
-    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
     return (performance.now() - from) / 2;
   };
   const cost = anyGpu ? 0 : time();

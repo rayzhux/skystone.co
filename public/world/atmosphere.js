@@ -67,12 +67,13 @@ float deck(vec3 p, vec4 D, float lod) {
   if (h <= 0.0 || h >= 1.0) return 0.0;
   vec3 q = p + vec3(uExtra.x + D.w, 0.0, uExtra.y - D.w);
   float big = textureLod(uNoise, q * vec3(0.0115, 0.013, 0.0115), lod).r * 0.62 + textureLod(uNoise, q.zyx * 0.0047 + 0.31, lod).r * 0.38;
-  float top = 0.16 + 0.84 * smoothstep(0.42, 0.78, big);
-  float d = top - h;
+  float swell = smoothstep(0.42, 0.78, big);
+  float d = 0.16 + 0.84 * swell - h;
   if (d <= 0.0) return 0.0;
   float det = textureLod(uNoise, q * vec3(0.043, 0.05, 0.043) + 0.17, lod).g;
   float fine = textureLod(uNoise, q * 0.13 + vec3(uCam.w * 0.004, 0.0, 0.0), lod).g;
   d -= ((1.0 - det) * 0.36 + (1.0 - fine) * 0.12) * smoothstep(0.55, 0.0, d);
+  d = min(d, (h - 0.42 * swell - 0.2 * sq(1.0 - det) - 0.06 * fine) * 2.0); // and it hangs in folds underneath
   return clamp(d * uCloud.w, 0.0, 1.0) * D.z;
 }
 
@@ -106,6 +107,13 @@ vec4 clouds(vec3 ro, vec3 rd, vec4 D, float tMax, float jit, float fade) {
       L += uCoreCol.rgb * uCore.w * 1.1 / (sq(dot(cv, cv) * 0.06) + 1.0);
       float vis = exp(-sq(t / uCloudAmb.w));
       L = mix(sky(normalize(vec3(rd.x, max(rd.y, 0.004), rd.z))), L, vis);
+      // from inside there is no outline to see, only vapour of uneven thickness going by
+      float close = exp(-t * 0.16);
+      if (close > 0.04) {
+        float v = smoothstep(0.34, 0.68, textureLod(uNoise, (p + vec3(uExtra.x, 0.0, uExtra.y)) * vec3(0.12, 0.045, 0.12) + D.w, 0.0).b);
+        L *= mix(1.0, 0.4 + 1.4 * v, close);
+        d *= mix(1.0, 0.03 + 0.45 * v * v, close);
+      }
       float k = 1.0 - exp(-d * 1.55 * dt);
       S += T * k * L;
       T *= 1.0 - k;
