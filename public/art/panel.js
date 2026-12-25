@@ -8,6 +8,7 @@ export function bindPanel(art, signal) {
   const sun = $('[data-sun]'), tip = $('.sun-tip'), clock = $('[data-clock]'), tools = $('[data-tools]'), still = $('[data-still]');
   const times = $$('[data-clock-time], [data-time]'), phase = $('[data-clock-name]'), theme = $('meta[name="theme-color"]');
   const opt = { signal };
+  const along = {};
   let grabbed = null, shown = '';
 
   // ------------------------------------------------------------ the sun
@@ -82,6 +83,13 @@ export function bindPanel(art, signal) {
       theme.content = getComputedStyle(art.root).getPropertyValue(pale ? '--paper' : '--c0').trim() || '#06214a';
     },
     frame: place,
+    /** How far along a piece is, 0 to 1: shown by the dot on its label. */
+    progress(name, p) {
+      const v = Math.round(Math.min(1, Math.max(0, p)) * 40) / 40;
+      if (along[name] === v) return;
+      along[name] = v;
+      $(`[data-scene="${name}"]`)?.style.setProperty('--p', v);
+    },
     found(name) {
       $(`[data-scene="${name}"]`)?.classList.add('is-done');
       const i = $$('[data-show]').findIndex((b) => b.dataset.show === name);

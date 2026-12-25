@@ -134,6 +134,7 @@ export function createHold(ctx) {
 
       const b = u.uWordBox;
       const seen = word.points.reduce((k, q) => { const x = b[0] + q[0] * b[2], y = b[1] + q[1] * b[3]; return k + (drops.some((s) => (x - s.x) ** 2 + (y - s.y) ** 2 < s.r * s.r) ? 1 : 0); }, 0) / word.points.length;
+      ctx.progress('hold', seen / 0.93);
       if (seen > 0.93 && !done) { done = true; sweep = 0; ctx.found('hold'); }
       if (seen < 0.4) done = false;
       if (sweep >= 0) { sweep += dt; if (sweep > 1.8) sweep = -1; }

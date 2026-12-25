@@ -33,26 +33,30 @@ float below(vec2 p){
 `;
 
 const TAIL = `
+float alpha = 1.;         // a scene may lower this, where it is laid over something
 void main(){
   vec2 p = vec2((vUv.x - .5) * uAspect, vUv.y);
   float e = 1e4;
   if (uSheet.y > .5) {
     e = below(p);
-    if (e < 0.) { o = vec4(0., 0., 0., .5 * exp(e / (24. * uPx))); return; }   // the shadow it casts
+    if (e < 0.) { o = vec4(0., 0., 0., OVER ? 0. : .5 * exp(e / (24. * uPx))); return; }   // the shadow it casts
   }
   vec3 c = scene(vUv, p);
   if (uSheet.y > .5) {
     c += ramp(.92) * exp(-e / (7. * uPx)) * .10;
     c = mix(metal(p, .28), c, smoothstep(1.2 * uPx, 1.2 * uPx + 1.2, e));
   }
-  o = vec4(max(c, 0.), 1.);
+  o = vec4(max(c, 0.) * alpha, alpha);
 }`;
 
-export function createScene(gl, name, body) {
-  const job = startProgram(gl, FULLSCREEN_VS, HEAD + body + TAIL, name);
+/** `vs`: a vertex shader of its own, for things drawn over the sheet rather than as the sheet. It must set vUv. */
+export function createScene(gl, name, body, vs) {
+  const [decl, main] = TAIL.split('void main(){');
+  const job = startProgram(gl, vs || FULLSCREEN_VS, `${HEAD}const bool OVER = ${!!vs};${decl}${body}void main(){${main}`, name);
   const vao = gl.createVertexArray();
   return {
     ready: job.ready,
+    program: job.finish,
     draw(...uniforms) {
       const prog = job.finish().use();
       for (const u of uniforms) prog.setAll(u);

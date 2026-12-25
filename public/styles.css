@@ -181,8 +181,8 @@ img, svg, canvas { display: block; }
 .label h3 + p { margin-top: .55em; }
 .label .how { margin-top: .95em; padding-top: .85em; border-top: 1px solid var(--rule); color: var(--ink); }
 .label .how b { font: 400 1.18em/1 var(--display); }
-.label::after { content: ""; position: absolute; top: 1.62rem; right: 1.5rem; width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--ink-2); transition: background-color .5s, border-color .5s, transform .8s var(--slow); }
-.is-done .label::after { background: var(--sun); border-color: var(--metal); transform: scale(1.25); }
+.label::after { content: ""; position: absolute; top: 1.5rem; right: 1.4rem; width: 19px; height: 19px; border-radius: 50%; border: 1.5px solid var(--ink); background: conic-gradient(var(--sun) calc(var(--p, 0) * 1turn), transparent 0); transition: border-color .5s, transform .8s var(--slow); }
+.is-done .label::after { background: var(--sun); transform: scale(1.2); }
 .show { margin-top: .5em; padding: .35em 0; font-weight: 500; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: .25em; }
 .show:hover { text-decoration-color: var(--metal); }
 
@@ -258,7 +258,7 @@ img, svg, canvas { display: block; }
   .label { padding: 1.05rem 1.15rem 1rem; bottom: max(14px, env(safe-area-inset-bottom)); left: 14px; width: calc(100% - 28px); font-size: .9688rem; line-height: 1.45; }
   .label h3 { font-size: 1.4rem; }
   .label .how { margin-top: .7em; padding-top: .65em; }
-  .label::after { top: 1.3rem; right: 1.2rem; }
+  .label::after { top: 1.15rem; right: 1.1rem; }
   .stages { width: 100%; }
   .client-list li { grid-template-columns: 1fr; }
   .hero-foot span { display: block; }

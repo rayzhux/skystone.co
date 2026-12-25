@@ -18,6 +18,9 @@ const SCENES = {
   slab: async () => createSlab,
   pale: async () => createPale,
   hold: () => import('./hold.js').then((m) => m.createHold),
+  comb: () => import('./comb.js').then((m) => m.createComb),
+  conduct: () => import('./conduct.js').then((m) => m.createConduct),
+  set: () => import('./set.js').then((m) => m.createSet),
 };
 
 const FULL = { dpr: 2, pixels: 2.6e6, fluid: { grid: 160, map: 512, iterations: 14 } };
@@ -54,7 +57,7 @@ async function wake() {
   const sky = createSky(new Date());
   const hands = createHands(view, input, signal);
   stone.cut(visit.seed);
-  const ctx = { gl, noise, stone, sky, fluid, view, hands, visit, display, tier, time: 0, idle: 0, still: false, scroll: 0, light: [0.2, 0.6, 0.8], ask: () => { awake = 1.2; }, found: (name) => { visit.found.add(name); panel.found(name); } };
+  const ctx = { gl, noise, stone, sky, fluid, view, hands, visit, display, tier, time: 0, idle: 0, still: false, scroll: 0, light: [0.2, 0.6, 0.8], ask: () => { awake = 1.2; }, found: (name) => { visit.found.add(name); panel.found(name); }, progress: (name, p) => panel.progress(name, p) };
 
   // ------------------------------------------------------------ the sheets
   const zones = [...document.querySelectorAll('[data-scene]')].map((el, i, list) => ({
