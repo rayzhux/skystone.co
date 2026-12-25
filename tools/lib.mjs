@@ -70,7 +70,8 @@ export async function openArt(browser, url, { path: at = '/', query = 'nointro&s
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...context });
   const page = await ctx.newPage();
   page.on('pageerror', (e) => (errors ? errors.push(e.message) : console.error('pageerror:', e.message)));
-  page.on('console', (m) => { if (m.type() === 'error') { if (errors) errors.push(m.text()); else console.error(m.text()); } });
+  // browsers only warn about mistakes in WebGL calls
+  page.on('console', (m) => { if (m.type() === 'error' || /GL_INVALID|INVALID_(OPERATION|VALUE|ENUM)/.test(m.text())) { if (errors) errors.push(m.text()); else console.error(m.text()); } });
   await page.goto(`${url}${at}?stepped&${query}`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__art, null, { timeout: 60000 });
   return { page, context: ctx };

@@ -154,8 +154,11 @@ async function wake() {
     h.zone?.scene?.hand?.(kind, h, h.zone);
   }
 
-  function step(dt) {
+  /** Move everything on by `dt` seconds. Slow machines get shorter steps than the time that has `real`ly passed. */
+  function step(dt, real = dt) {
     const y = scrollY, a = view.aspect;
+    // held still, the stone answers to being pressed but not to a hand passing over it
+    if (ctx.still) for (const h of hands.all.values()) if (!h.down) { h.px = h.x; h.py = h.y; }
     ctx.scroll = y;
     const gone = (y - lastScroll) / view.h, v = Math.abs(gone) > 0.7 ? 0 : clamp(gone / Math.max(dt, 0.004), -4, 4); // a jump is not a push
     if (y !== lastScroll) { ctx.idle = 0; awake = 1.2; }
@@ -166,7 +169,7 @@ async function wake() {
 
     // the day: a rush of twenty-four hours to begin with, then the hour the page has reached
     if (intro < INTRO) {
-      intro = ctx.still || y > view.h * 0.3 ? INTRO : intro + dt;
+      intro = ctx.still || y > view.h * 0.3 ? INTRO : intro + real;
       if (intro >= INTRO) root.classList.add('settled');
     } else ctx.open += dt;
     const k = clamp(intro / INTRO), rush = (1 - k) ** 3 * (1 + 3 * k * (1 - k));
@@ -208,10 +211,11 @@ async function wake() {
     hands.settle(dt);
     panel.frame();
     const settling = intro < INTRO + 1.5 && !ctx.still;
-    if (settling) intro += intro >= INTRO ? dt : 0;
-    fluid.step(Math.min(dt, 1 / 40), ctx.time, {
+    if (settling && intro >= INTRO) intro += real;
+    const flow = Math.min(dt, 1 / 40), rate = real > 0 ? flow / real : 1;       // it heals in real time, however short the steps
+    fluid.step(flow, ctx.time, {
       noise, sway: ctx.still ? [0, 0] : [0, v * 0.5], drift: ctx.still ? 0 : 0.1,
-      heal: [9, settling ? 0.95 : 2.2], keep: sky.sun4[3] > 0.5 ? sky.sun4 : sky.moon4,
+      heal: [9 * rate, (settling ? 0.95 : 2.2) * rate], keep: (sky.sun4[3] > 0.5 ? sky.sun4 : sky.moon4).slice(0, 2),
     });
     visit.live(dt);
   }
@@ -244,13 +248,14 @@ async function wake() {
 
   // ------------------------------------------------------------ keeping up
   // If the machine cannot hold the pace, draw fewer pixels. If that does not help, the pace is not ours to fix.
-  const pace = { times: [], before: 0, tries: 0, fixed: false };
+  const pace = { times: [], spent: 0, before: 0, tries: 0, fixed: false };
   function govern(ms) {
     if (pace.fixed || document.hidden) return;
     pace.times.push(ms);
-    if (pace.times.length < 50) return;
-    const mid = pace.times.sort((p, q) => p - q)[25];
-    pace.times.length = 0;
+    pace.spent += ms;
+    if (pace.times.length < 50 && (pace.spent < 1500 || pace.times.length < 8)) return;
+    const mid = pace.times.sort((p, q) => p - q)[pace.times.length >> 1];
+    pace.times.length = pace.spent = 0;
     if (mid < 21) { pace.tries = 0; return; }
     if (pace.before && mid > pace.before * 0.93 && ++pace.tries >= 2) { pace.fixed = true; quality = Math.min(1, quality * 1.5); layout(); return; }
     if (quality <= 0.45) { pace.fixed = true; return; }
@@ -265,8 +270,8 @@ async function wake() {
     const ms = t - last;
     if (ms < 10.5) return;                    // very fast screens: every other frame is enough
     last = t;
-    if (ctx.still) { awake -= ms / 1000; if (awake < 0 && !hands.all.size) return; }
-    step(Math.min(ms / 1000, 1 / 24));
+    if (ctx.still) { awake -= ms / 1000; if (awake < 0) return; }
+    step(Math.min(ms / 1000, 1 / 24), Math.min(ms / 1000, 0.25));
     render();
     if (ms < 250) govern(ms);
   }
@@ -308,6 +313,15 @@ async function wake() {
   if (intro < INTRO) fluid.scatter(noise, 1, (visit.seed % 97) / 97);
   step(1 / 60);
   render();
+  if (!hot) {                                 // time one frame, so that a slow machine starts with fewer pixels, not a stutter
+    const px = new Uint8Array(4), drawn = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    drawn();
+    const t = performance.now();
+    render();
+    drawn();
+    const ms = performance.now() - t;
+    if (ms > 13) { quality = clamp(Math.sqrt(11 / ms), 0.45, 1); layout(); render(); }
+  }
   root.classList.add('live');
   panel.sync();
   run();
