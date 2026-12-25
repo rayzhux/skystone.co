@@ -171,7 +171,9 @@ export function hero(k) {
       stone.layout(M, W - M, G * (1 - close));
 
       const gap = Math.max(4, k.R * 0.7) * (1 - lift * 0.6), u = Math.max(0, up.x), d = Math.max(0, down.x);
-      const skyTop = (x) => { const y = horizon.at(x) - gap; return y - Math.max(0, rest - gap - t0) * u; };
+      // however hard the line throws them, the letters of Sky are stopped just short of the copy, and squeezed instead
+      const slack = clamp(H * 0.02, 10, 21);
+      const skyTop = (x) => { const y = horizon.at(x) - gap, z = y - Math.max(0, rest - gap - t0) * u, o = t0 - z; return Math.min(o > 0 ? t0 - slack * Math.tanh(o / slack) : z, y - 2); };
       const skyLow = (x) => horizon.at(x) - gap;
       const stoneTop = (x) => horizon.at(x) + gap * (1 - close);
       const floor = H + 1;
