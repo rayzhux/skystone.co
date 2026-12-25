@@ -1,44 +1,52 @@
-// Render the site's imagery from the film: the five discipline stills, the contact plate, the poster and the
-// social card. Each is a long exposure (many sub-frames summed in HDR) from its own camera, rendered at 2x and
-// downsampled. Jobs live in tools/stills.json.
+// Render the still pictures from the film itself: one per scene, in three shapes, for browsers that cannot or should
+// not run it live, and the card that links show when they are shared.
+//   public/stills/{wide,mid,tall}/<scene>.webp      the scene names are the data-still attributes in the pages
+//   public/stills/og.jpg                            1200 x 630
 //
-// Usage: node tools/stills.mjs [name ...]      renders every job, or only the named ones
-// Needs: Playwright (see tools/lib.mjs), ffmpeg and cwebp on PATH.
+// Usage: node tools/stills.mjs [shape ...] [scene ...]     everything, or only the named shapes and scenes
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
-import { PUBLIC, base, launch, openFilm } from './lib.mjs';
+import { PUBLIC, base, launch, openHeld } from './lib.mjs';
 
-const spec = JSON.parse(fs.readFileSync(new URL('./stills.json', import.meta.url), 'utf8'));
-const only = process.argv.slice(2);
-const jobs = spec.jobs.filter((j) => !only.length || only.includes(j.name));
-if (!jobs.length) { console.error(`no such job: ${only.join(', ')}`); process.exit(1); }
+const SHAPES = { wide: [1800, 1125], mid: [1200, 1500], tall: [900, 1860] };
+const SECONDS = 12; // on the clock of everything that moves by itself
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'skystone-stills-'));
+// the scenes of every page, and the film time each one rests on
+const scenes = new Map();
+for (const file of ['index.html', '404.html', 'privacy/index.html']) {
+  for (const [tag] of fs.readFileSync(path.join(PUBLIC, file), 'utf8').matchAll(/<\w+[^>]*data-still="[^"]+"[^>]*>/g)) {
+    const at = (name) => tag.match(new RegExp(`data-${name}="([^"]+)"`))[1];
+    if (!scenes.has(at('still'))) scenes.set(at('still'), +at('from'));
+  }
+}
+const asked = process.argv.slice(2), unknown = asked.filter((a) => !SHAPES[a] && !scenes.has(a) && a !== 'og');
+if (unknown.length) { console.error(`no such shape or scene: ${unknown.join(', ')}\nscenes: ${[...scenes.keys()].join(', ')}`); process.exit(1); }
+const pick = (names) => { const some = names.filter((n) => asked.includes(n)); return some.length ? some : names; };
+const shapes = asked.length === 1 && asked[0] === 'og' ? [] : pick(Object.keys(SHAPES)), names = pick([...scenes.keys()]);
+
 const server = await base(process.env.BASE);
 const browser = await launch();
+const shoot = (page, t, view, type, quality) => page.evaluate(([time, clock, more, mime, q]) => {
+  window.__world.show(time, clock, more);
+  return document.querySelector('.world-canvas').toDataURL(mime, q).split(',')[1];
+}, [t, SECONDS, view, type, quality]);
+const save = (file, data) => {
+  const out = path.join(PUBLIC, 'stills', file);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, Buffer.from(data, 'base64'));
+  console.log(`${file.padEnd(28)} ${String(Math.round(fs.statSync(out).size / 1024)).padStart(4)} KB`);
+};
 
-for (const j of jobs) {
-  const [w, h] = j.size;
-  const { keepGrade, ...opts } = j.opts;
-  opts.post = keepGrade ? opts.post : { ...spec.grade, ...opts.post };
-  const { page, context } = await openFilm(browser, server.url, {
-    w, h, scale: j.scale || spec.scale, particles: j.particles || spec.particles, clean: j.clean !== false,
-  });
-  await page.evaluate(([t, o]) => window.__film.still(t, o), [j.t, opts]);
-  const raw = path.join(tmp, `${j.name}.png`);
-  const sized = path.join(tmp, `${j.name}-out.png`);
-  await page.screenshot({ path: raw });
+for (const shape of shapes) {
+  const [w, h] = SHAPES[shape], { page, context } = await openHeld(browser, server.url, { w, h, bare: true });
+  for (const name of names) save(`${shape}/${name}.webp`, await shoot(page, scenes.get(name), {}, 'image/webp', 0.84));
   await context.close();
-
-  const out = path.join(PUBLIC, j.out);
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', raw, '-vf', `scale=${j.outSize[0]}:${j.outSize[1]}:flags=lanczos`, sized]);
-  if (out.endsWith('.webp')) execFileSync('cwebp', ['-quiet', '-q', String(j.quality || 82), '-m', '6', sized, '-o', out]);
-  else execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', sized, '-q:v', '3', out]);
-  console.log(`${j.name.padEnd(26)} ${j.out.padEnd(38)} ${Math.round(fs.statSync(out).size / 1024)} KB`);
 }
-
+if (!asked.length || asked.includes('og')) {
+  // nothing but the name, the stone and the sun; no words at the foot, so the shot may use the whole frame
+  const { page, context } = await openHeld(browser, server.url, { w: 1200, h: 630, bare: true });
+  save('og.jpg', await shoot(page, 0, { feet: [0.04, 0.04, 0.04] }, 'image/jpeg', 0.9));
+  await context.close();
+}
 await browser.close();
 await server.close();
-fs.rmSync(tmp, { recursive: true, force: true });

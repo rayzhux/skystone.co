@@ -41,6 +41,21 @@ const qmul = (a, b) => [
   a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
 ];
 
+const qrot = (q, v) => { const a = v3.cross(q, v), b = v3.cross(q, v3.mad(a, v, q[3])); return v3.mad(v, b, 2); };
+
+/** the direction from the camera to the edge of the stone, at an angle round its middle as the picture shows it */
+function edgeOf({ corners }, spin, at, eye, angle, out) {
+  const fwd = v3.norm(v3.sub(at, eye)), right = v3.norm(v3.cross(fwd, [0, 1, 0])), up = v3.cross(right, fwd), c = Math.cos(angle), s = Math.sin(angle);
+  const p = corners.map((v) => { const w = v3.sub(v3.add(qrot(spin, v), at), eye), d = v3.dot(w, fwd); return [v3.dot(w, right) / d, v3.dot(w, up) / d]; });
+  let far = 0; // a line from the middle leaves the outline on the last of the chords it crosses
+  for (let i = 0; i < p.length; i++) for (let j = 0; j < i; j++) {
+    const a = c * p[i][1] - s * p[i][0], b = c * p[j][1] - s * p[j][0];
+    if (a * b < 0) { const k = a / (a - b); far = Math.max(far, c * lerp(p[i][0], p[j][0], k) + s * lerp(p[i][1], p[j][1], k)); }
+  }
+  far += out;
+  return v3.norm(v3.add(fwd, v3.add(v3.scale(right, c * far), v3.scale(up, s * far))));
+}
+
 // ---------------------------------------------------------------- the hero frame
 // Eye level sits just over the clouds; the lens is shifted, not tilted, so the letters stand straight. The word
 // spans the frame whatever its shape, the sun stands where its full stop belongs, and the stone hovers above.
@@ -50,9 +65,9 @@ function heroFrame(wide, aspect, horizon, foot, aloft = false) {
   const em = share * far * tan, cap = share * MARK.cap, half = 4.2 / dist / tan;
   let centre, eye, base = SEA[1] + lerp(0.4, 0.5, wide);
   for (let i = 0; i < 4; i++) { // the page needs the foot of the frame: the word stays clear of it
-    centre = Math.min(horizon + cap + half * lerp(1.12, 0.94, wide), 0.98 - half * 0.94 - 0.1);
+    centre = Math.min(horizon + cap + half * lerp(1.5, 0.94, wide), 0.98 - half * 0.94 - 0.1);
     eye = -(centre - horizon) * dist * tan;
-    if (aloft) base = Math.max(base, eye + 0.5 - (MARK.dot + 0.035) * em); // by day it hangs free, so the sun can clear the clouds
+    base = Math.max(base, eye + (aloft ? 0.5 : -0.35) - (MARK.dot + 0.035) * em); // the sun touches the far edge of the clouds; by day it clears them
     const low = horizon + (base - eye) / far / tan - share * 0.225, floor = foot * 2 - 0.97;
     if (low >= floor) break;
     horizon += floor - low;
@@ -68,7 +83,7 @@ function heroFrame(wide, aspect, horizon, foot, aloft = false) {
 const SHOTS = [
   [1.00, [-24, -5.6, 17.5], [0, 0, 0], [33, 0.36, 0], [48, 0.44], 0],
   [1.55, [-15, -2.5, 16.5], [0, 0, 0], [34, 0.36, 0], [55, 0.47], 0],
-  [2.02, [3, 5, 16], [0, 0, 0], [36, 0.36, 0], [59, 0.5], 0],
+  [2.02, [3, 5, 16], [0, 0, 0], [36, 0.44, 0], [59, 0.5], 0],
   [2.50, [-16, 15, 14], [0, 0, 0], [44, 0.2, 0.04], [60, 0.26], -5],
   [3.00, [-38, 30, 17.5], [0, -0.6, 0], [42, 0.22, 0.12], [62, 0.24], 2],
   [3.45, [-22, 13, 14], [0, 0.1, 0], [40, 0.12, 0.1], [60, 0.24], -2],
@@ -177,16 +192,23 @@ export function direct(t, clock, view) {
   pos[1] += (-py * 0.6 + Math.sin(clock * 0.17 + 1) * 0.12) * reach * sway;
   const camera = { pos, target, fov: key.lens, roll: key.roll, shift: [key.shift[0], key.shift[1] + (view.ride || 0)] };
 
+  // ---------------------------------------------------------------- the stone turns, except where it divides
+  const turn = clock * 0.045 + track(t, [[0, 0], [2, 0.9], [8, 3.2], [12.4, 5.4], [13, TAU], [15, TAU]]), still = sstep(12.2, 12.9, t);
+  const spin = qmul(quat([0, 0, 1], lerp(0.06, 0, still)), quat([0, 1, 0], lerp(turn, Math.round(turn / TAU) * TAU + 0.18, still)));
+
   // ---------------------------------------------------------------- the sun climbs with the scroll
   const end = sstep(14.1, 15, t);
   const sunAz = track(t, [[1, 24], [2.4, 22], [3, 30], [4, 26], [5, -12], [6, -30], [7, 6], [8, 14], [9, 16], [12, 30], [13, 48], [14, 40], [15, 40]]);
   const sunEl = track(t, [[1, 5.6], [2, 7], [3, 9], [4, 7], [5, 12], [6, 9], [7, 4.2], [8, 3], [9, 2.2], [10, 3.0], [11, 5], [12, 24], [13, 40], [14, 30], [15, 30]]);
   let dir = v3.norm(v3.lerp(H.sunDir, dirFrom(sunAz, sunEl), sstep(0, 0.9, t)));
   if (end > 0) dir = v3.norm(v3.lerp(dir, E.sunDir, end));
+  // the eclipse: while the first words are up, the sun stands exactly on the edge of the stone, whichever stone it is
+  const rim = view.stone ? window01(t, 0.74, 0.97, 1.08, 1.4) : 0;
+  if (rim > 0) dir = v3.norm(v3.lerp(dir, edgeOf(view.stone, spin, pivot, pos, lerp(48, 34, wide) * DEG, 0.003), rim));
   const sun = {
     dir, radius: end > 0 ? lerp(0.0125, E.sunR, end) : lerp(H.sunR, 0.0125, sstep(0.1, 1, t)),
-    col: track(t, [[0, [2.6, 0.9, 0.27]], [1, [5.2, 2.9, 1.35]], [2.5, [5.4, 3.3, 1.7]], [7, [5.2, 2.7, 1.15]], [9, [3.2, 1.35, 0.5]], [10, [4.4, 2.0, 0.8]], [11, [5.6, 3.1, 1.5]], [12, [4.2, 3.9, 3.5]], [15, [4.0, 3.75, 3.4]]]),
-    disc: track(t, [[0, mul(SUNRISE, 1.25)], [0.4, [9, 4.2, 1.5]], [1, [36, 20, 9.5]], [7, [26, 13.5, 5.8]], [9, [9.6, 4, 1.5]], [11, [22, 12, 6]], [11.8, mul(PAPER, 1.6)], [14.2, mul(PAPER, 1.6)], [14.7, SUNRISE], [15, SUNRISE]]),
+    col: track(t, [[0, [3.4, 1.25, 0.4]], [1, [5.2, 2.9, 1.35]], [2.5, [5.4, 3.3, 1.7]], [7, [5.2, 2.7, 1.15]], [9, [3.2, 1.35, 0.5]], [10, [4.4, 2.0, 0.8]], [11, [5.6, 3.1, 1.5]], [12, [4.2, 3.9, 3.5]], [15, [4.0, 3.75, 3.4]]]),
+    disc: track(t, [[0, [14, 5.4, 1.6]], [0.4, [20, 9, 3.4]], [1, [36, 20, 9.5]], [7, [26, 13.5, 5.8]], [9, [9.6, 4, 1.5]], [11, [22, 12, 6]], [11.8, mul(PAPER, 1.6)], [14.2, mul(PAPER, 1.6)], [14.7, SUNRISE], [15, SUNRISE]]),
   };
 
   // ---------------------------------------------------------------- the sky: ink, then accent, then paper
@@ -202,7 +224,7 @@ export function direct(t, clock, view) {
     bandAmt: ramp(0.75, 0.4, 0.14, 0.42, 0.36, 0.5, 0.75, 0.5, 0, 0),
     band: ramp(26, 24, 18, 24, 26, 24, 13, 6, 6, 6),
     halo: ramp(190, 90, 50, 80, 80, 60, 30, 20, 12, 12),
-    haloAmt: ramp(0.55, 0.5, 0.25, 0.45, 0.4, 0.6, 0.7, 0.8, 0.15, 0.1),
+    haloAmt: ramp(0.85, 0.5, 0.25, 0.45, 0.4, 0.6, 0.7, 0.8, 0.15, 0.1),
     stars: ramp(0.6, 0.6, 0.9, 0.5, 0.35, 0.2, 0, 0, 0, 0),
   };
 
@@ -263,18 +285,15 @@ export function direct(t, clock, view) {
   const pieces = at([breaks, combs, go('flow', 'again', 4.46, 5.02, { order: STAGGER.random, stagger: 0.4, motion: [0.3, 1.6, 0.2, 3] })]);
   pieces.size = lerp(0.62, 0.95, sstep(3.5, 4, t));
 
-  const turn = clock * 0.045 + track(t, [[0, 0], [2, 0.9], [8, 3.2], [12.4, 5.4], [13, TAU], [15, TAU]]);
-  const still = sstep(12.2, 12.9, t); // it stops turning to divide
-  const spin = qmul(quat([0, 0, 1], lerp(0.06, 0, still)), quat([0, 1, 0], lerp(turn, Math.round(turn / TAU) * TAU + 0.18, still)));
   const four = F.stand(13), hh = four.half(four.dist);
   const quarters = view.stone ? quarterSpots(view).flatMap(([x, y], i) => [
     x * hh * view.aspect, (y - lerp(0.08, 0.06, wide)) * hh + Math.sin(clock * 0.4 + i * 1.7) * 0.12, 0, [0.7, -0.5, 0.5, -0.75][i] + Math.sin(clock * 0.15 + i) * 0.12,
   ]) : new Array(16).fill(0);
 
   // the light inside: a coal when it is closed, a hearth when it opens
-  const ember = track(t, [[0, 0.34], [0.75, 0.3], [1.1, 0.9], [2.0, 1.9], [2.6, 2.6], [3.0, 1.15], [3.6, 0.9], [4.2, 0.1], [4.8, 0.1], [5.2, 0.5], [6, 0.55], [6.6, 0.4], [7.2, 0.35], [8, 0.4], [10, 0.7], [11.3, 0.8], [11.8, 0.55], [13, 0.5], [15, 0.3]]);
+  const ember = track(t, [[0, 0.85], [0.75, 0.5], [1.1, 0.9], [2.0, 1.9], [2.6, 2.6], [3.0, 1.15], [3.6, 0.9], [4.2, 0.1], [4.8, 0.1], [5.2, 0.5], [6, 0.55], [6.6, 0.4], [7.2, 0.35], [8, 0.4], [10, 0.7], [11.3, 0.8], [11.8, 0.55], [13, 0.5], [15, 0.3]]);
   const core = { power: ember + pry * 1.6, col: [2.2, 0.92, 0.27], reach: track(t, [[0, 1.6], [2, 2.0], [3, 2.6], [5, 1.4], [15, 1.4]]), pos: [0, hover * whole, 0] };
-  const seam = Math.max(track(t, [[0, 0.3], [0.7, 0.35], [1.0, 0.7], [1.6, 0.8], [2.4, 0.5], [4.9, 0.25], [6, 0.35], [7, 0.3], [9, 0.3], [11, 0.4], [12, 0.12], [13, 0], [15, 0.05]]), pry * 0.9);
+  const seam = Math.max(track(t, [[0, 0.42], [0.7, 0.4], [1.0, 0.7], [1.6, 0.8], [2.4, 0.5], [4.9, 0.25], [6, 0.35], [7, 0.3], [9, 0.3], [11, 0.4], [12, 0.12], [13, 0], [15, 0.05]]), pry * 0.9);
 
   // ---------------------------------------------------------------- words
   const letters = [];
@@ -314,11 +333,11 @@ export function direct(t, clock, view) {
     focus: track(t, [[0, H.dist], [0.8, 17], [1, subject], [2, subject - 1], [2.5, 9], [3, 14], [4, 13], [5, subject], [6, 11], [7, 13], [8, subject], [14, subject], [15, E.dist]]),
     aperture: track(t, [[0, 0.3], [1, 6], [2, 9], [2.5, 16], [3, 11], [4, 9], [5, 7], [6, 6], [7, 8], [8, 5], [12, 4], [13, 4], [14, 5], [15, 0.3]]),
     exposure: track(t, [[0, 1.12], [1, 1.1], [7, 1.12], [9, 1.05], [10.5, 1.0], [15, 1.0]]),
-    contrast: lerp(0.32, 0, sstep(10.6, 11.6, t)), vignette: lerp(0.55, 0.02, sstep(10, 11.7, t)), grain: lerp(0.034, 0.014, sstep(10.5, 11.7, t)),
+    contrast: lerp(0.32, 0, sstep(10.6, 11.6, t)), vignette: lerp(0.55, 0.02, sstep(10, 11.7, t)), grain: lerp(0.02, 0.01, sstep(10.5, 11.7, t)),
     saturation: 1.04 - 0.04 * day, shade: mul([0.0014, 0.0029, 0.0078], 1 - day), light: mul([0.03, 0.012, 0], 1 - day),
     bloom: track(t, [[0, 0.36], [1, 0.38], [2.5, 0.4], [7, 0.38], [10, 0.38], [11.6, 0.06], [15, 0.05]]), threshold: track(t, [[0, 2.0], [7, 1.8], [10, 2.0], [11, 3], [15, 3]]),
-    streak: track(t, [[0, 0.1], [2.5, 0.12], [6.6, 0.12], [7.2, 0.4], [9, 0.2], [10.6, 0.15], [11.5, 0], [15, 0]]), streakTint: [1.15, 0.62, 0.3], streakCut: 0.6,
-    flare: track(t, [[0, 0.7], [0.6, 1.6], [1.4, 1.1], [2.5, 0.8], [7, 1.0], [10, 1.2], [11, 0.8], [11.6, 0], [15, 0]]),
+    streak: track(t, [[0, 0.18], [1, 0.16], [2.5, 0.12], [6.6, 0.12], [7.2, 0.4], [9, 0.2], [10.6, 0.15], [11.5, 0], [15, 0]]), streakTint: [1.15, 0.62, 0.3], streakCut: 0.6,
+    flare: track(t, [[0, 1.2], [0.6, 1.6], [1.4, 1.1], [2.5, 0.8], [7, 1.0], [10, 1.2], [11, 0.8], [11.6, 0], [15, 0]]),
     rays: track(t, [[0, 0.06], [0.8, 0.26], [1.4, 0.24], [2.4, 0.18], [3, 0.12], [7, 0.16], [9, 0.14], [11, 0.1], [11.6, 0], [15, 0]]),
     fringe: 0.012 * (1 - day) + 0.065 * window01(t, 2.1, 2.5, 2.6, 3.0), zoom: 0.1 * window01(t, 2.1, 2.45, 2.55, 2.9) + 0.05 * window01(t, 8.1, 8.4, 8.45, 8.8),
     // on a tall frame the words stand at the foot of the picture, so it is held back there
@@ -332,7 +351,7 @@ export function direct(t, clock, view) {
     scan: t > 5.56 && t < 6.15 ? scan + up : undefined,
     // the cool window that crystal reflects, and how much of the sky the crust mirrors
     fill: [...track(t, [[0, [0.05, 0.062, 0.095]], [7, [0.05, 0.062, 0.095]], [10, [0.16, 0.12, 0.1]], [11, [0.4, 0.26, 0.16]], [11.7, [0.6, 0.6, 0.6]], [15, [0.6, 0.6, 0.6]]]), track(t, [[9.5, 1], [11, 0.6], [11.7, 0.34], [15, 0.34]])],
-    haze: [track(t, [[0, 0.012], [0.8, 0.02], [1.5, 0.02], [2.1, 0.013], [2.5, 0.01], [3.2, 0.008], [4, 0.008], [6, 0.007], [7, 0.009], [8, 0.02], [9, 0.012], [10, 0.01], [11, 0.004], [11.7, 0.0002], [15, 0.0002]]), up - 6, 0.05, 0.84],
+    haze: [track(t, [[0, 0.0105], [0.8, 0.02], [1.5, 0.02], [2.1, 0.013], [2.5, 0.01], [3.2, 0.008], [4, 0.008], [6, 0.007], [7, 0.009], [8, 0.02], [9, 0.012], [10, 0.01], [11, 0.004], [11.7, 0.0002], [15, 0.0002]]), up - 6, 0.05, 0.84],
     deckA: [...below, 1, storey * 37], deckB: [...above, ceiling, (storey + 1) * 37],
     cloud: [...cloudLit, lerp(3.2, 2.6, day)], cloudAmb: [...cloudAmb, lerp(170, 210, day)],
     stone: { pos: pivot, spin, box: track(t, [[0, 6.5], [1, 6.5], [2, 9], [2.5, 13], [3, 12], [7, 13], [8, 8], [12, 8], [12.6, 14], [13, 16], [13.4, 16], [13.8, 7], [15, 7]]) },

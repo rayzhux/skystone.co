@@ -1,8 +1,8 @@
 # Design
 
-skystone.co is a one-page site for Skystone Partners, an advisory firm in Dubai. A fifteen-second film of
-abstract light is the hero (see [FILM.md](FILM.md)), and everything else is quiet, readable and built from
-three colours.
+skystone.co is a one-page site for Skystone Partners, an advisory firm in Dubai. The page is one continuous shot
+through a 3D world, from the last minute before dawn to full daylight, and the scroll moves it (see
+[FILM.md](FILM.md)). Everything on top of that is quiet, readable and built from three colours.
 
 ## Positioning and voice
 
@@ -24,22 +24,42 @@ three colours.
 - **The check guards this.** `npm run check` fails if retired terms appear on the page. Private terms can be
   added to `tools/banned.local.txt`, which is not committed.
 
+## The idea
+
+A dark stone with a vein of amber crystal hangs over a sea of cloud. Scrolling raises the sun.
+
+- The stone crosses the sun, opens, and breaks into thousands of crystals.
+- The crystals take one form for each discipline, and each form shows what the discipline does (the table is in
+  [FILM.md](FILM.md)).
+- The stone is whole again and climbs through four layers of cloud, one for each stage of an engagement, while the
+  sky goes from ink to accent to paper.
+- It divides in four for the four kinds of client, closes, and ends in daylight over the name.
+
+The sun is the dot after the name. It is the full stop of the 3D wordmark in the first and last frames, the dot of
+the small wordmark, the playhead of the bar at the foot of the window, and the disc that rises in the browser tab.
+
+Rules for the picture:
+
+- **One object.** The stone is the only thing in the world, besides cloud, light and the letters. No buildings,
+  skylines, landscapes, people or stock photography.
+- **One light.** Everything is lit by the sun, the sky and the coal inside the stone. There are no coloured lamps.
+- **No claims.** The page never says what the stone is or where it comes from.
+
 ## Type
 
-One family: **Geist**, with **Geist Mono** for figures. Both are loaded from Google Fonts, Geist at weights
-300–800.
+One family, **Geist**, loaded from Google Fonts at weights 300–700.
 
 | Role | Size | Weight | Notes |
 | --- | --- | --- | --- |
-| Display (section titles) | `clamp(44px, 6.2vw, 108px)` | 600 | Tracking −0.045em. The second clause is set in **300** and a second colour instead of italics (Geist has none). |
-| Lede | `clamp(22px, 2.2vw, 34px)` | 400 | Tracking −0.025em |
-| Body | 17px / 1.65 | 400 | 16px on phones |
-| Kicker | 14px | 500 | Mono index number (`01`), a short rule, then the label |
-| Hero title (h1) | `clamp(20px, 1.6vw, 26px)` | 500 | Modest on purpose: the film is the hero |
-| Film chapter titles | `clamp(34px, 4.6vw, 92px)` | 600 / 300 | Two lines, lower left, with a mono counter and an accent rule |
-| End card mark | `clamp(54px, 8.4vw, 168px)` | 600 | Tracking −0.055em, with the accent dot |
+| The name, in the world | 86–90% of the frame's width | 600 | Real 3D letters, built from Geist's outlines (`tools/glyphs.py`) |
+| Names of the disciplines, in the world | up to 19% of the frame's height a line | 600 / 300 | Set in the picture plane of their shot; crystals pass in front of them |
+| Display (section titles) | `clamp(42px, min(6.4vw, 11.6svh), 124px)` | 600 | Tracking −0.045em. The second clause is set in **300** instead of italics (Geist has none) |
+| Stage titles | `clamp(34px, min(4.5vw, 8.6svh), 84px)` | 600 | Tracking −0.04em |
+| Hero title (h1) | `clamp(19px, 11px + 0.8vw, 30px)` | 500 | Modest on purpose: the name is the picture |
+| Body | `clamp(17px, 10px + 0.55vw, 22px)` / 1.52 | 400 | |
+| Controls | 13–15px | 400 / 500 | |
 
-Tall frames (phones and the vertical film cut) step the film's type up; see `@media (max-aspect-ratio: 4/5)`.
+Sizes are capped by the height of the window as well as its width, because every scene has to fit one window.
 
 ## Colour
 
@@ -47,55 +67,48 @@ Three colours, plus alpha steps of the first two.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--ink` | `#0B0C10` | Page background and dark sections; text on paper |
-| `--paper` | `#F4F2EE` | Light sections; text on ink (`--paper-88/72/56` for secondary text, `-24/-14` for rules) |
-| `--accent` | `#F2A65E` | The sun dot, primary button, kicker numbers and emphasis on ink, and light in the film |
+| `--ink` | `#0B0C10` | The night; words by day |
+| `--paper` | `#F4F2EE` | The day; words by night |
+| `--sun` | `#F2A65E` | The sun, amber light, focus rings by night, hover |
 
-On paper sections, emphasis uses `--ink-60`, never the accent: accent text fails contrast on paper. Secondary
-text never drops below `--paper-72` on ink or `--ink-72` on paper. There are no coloured glows; shadows are
-neutral ink.
+A section with the class `day` swaps ink and paper for its words; `html.is-day` does the same for the navigation and
+the bar once the sky is bright enough. The accent is never used for text on paper: it fails contrast there. The page
+background and the browser's own interface (`theme-color`) take the colour of the sky at every moment.
 
 ## Layout
 
-In order down the page:
+Every scene is pinned to one window while the film passes behind it.
 
-1. **Hero:** the film is full-bleed and sticky, with the page title at top left and the player along the
-   bottom. As the next section slides over, the film scales back slightly and dims.
-2. **01 Practice:** on paper. Display title, lede, two columns and four facts.
-3. **02 Services:** on ink. Five disciplines, each with a still from the film that jumps to its chapter; two
-   large items, then three.
-4. **03 Process:** on paper. Four stages with a playhead that follows the scroll.
-5. **04 Clients:** on ink. Four client types.
-6. **05 Contact:** on ink. The horizon image has its own band at the top, so no line of light runs behind
-   text. Below it sit the email button, copy button, office, hours (with live open or closed status) and
-   languages.
-7. **Footer:** wordmark, line, disclaimer, legal name and privacy link.
+1. **Before dawn** · the name, the page title, press and hold to open the stone
+2. **Practice** · three scenes: the statement, how we work, four facts
+3. **Services** · a title, then one scene for each discipline
+4. **Process** · a title, then one scene for each stage, with a 3D numeral behind the stone
+5. **Clients** · the stone in four parts, one kind of client under each
+6. **Contact** · the email button, copy button, office, hours (with live open or closed status) and languages
+7. **Daylight** · the name again, the line, the disclaimer, the legal name and the privacy link
 
-The gutter is `clamp(20px, 4.2vw, 72px)` and the maximum width is 1440px. The phone breakpoint is 760px; at
-1100px the grids collapse to two columns.
+- **Wide windows** keep the words left and the subject right. **Tall ones** (narrower than 19:20) keep the subject up
+  and the words under it; the film reframes itself at the same line (`wide` in `world/director.js`).
+- **The film leaves room for the words.** The page measures how tall its text at the foot of the frame is and the
+  first shot, the last shot and the names of the disciplines stand clear of it.
+- **More words than window.** On phones Contact and the footer scroll on, and the picture rides up with them.
+- **The other pages** are one shot each: the 404 page loses the stone in a cloud, and the privacy text scrolls beside
+  the stone in daylight.
 
-## Motion
+## Interaction
 
-- **Site:** reveals rise 24px and fade in over 1.1 s on `cubic-bezier(0.16, 1, 0.3, 1)`, staggered 90ms
-  within a group. The film scales under the practice section, the process playhead scrubs with scroll, and the
-  contact plate eases in scale. Only transform and opacity animate.
-- **Film:** see [FILM.md](FILM.md).
-- **Reduced motion:** reveals are static, the film holds its end card, and scroll-linked transforms are off.
-
-## Imagery
-
-- **Abstract light only.** Every image is rendered from the film's forms as a long exposure: the galaxy,
-  combed threads, aligning orbits, lattice and scan, and the signal through noise, plus the horizon. No stock
-  photography and no literal objects.
-- **The look.** A deep ink void, crisp particles, a few bright highlights, warm accent on heads and signals,
-  and restrained bloom.
-- **Sizes.** Images are 1600×1000 WebP (16:10); the contact plate is 2400×1350. They are decorative
-  (`alt=""`), because the adjacent headings carry the meaning.
-- **Adding or replacing one.** Edit `tools/stills.json` and run `npm run stills`.
+- **Scroll** is the camera. Film time follows it on a spring, so a wheel click becomes a camera move.
+- **Menu.** Near scenes glide past; far ones cut, through the colour the sky will have there.
+- **Press and hold** anywhere while the stone is whole and it opens.
+- **The pointer** leans the camera and parts the crystals.
+- **The bar** is the same scroll as a horizon with the sun on it: play, seek, and sound (off until asked for).
+- **Your stone.** Every visit cuts its own stone from the moment of arrival in Dubai. The footer offers it as a
+  picture and as a link that shows the same stone to anyone. Nothing is stored or sent.
 
 ## Accessibility
 
-- A skip link, visible focus (accent on ink, ink on paper), and ARIA on the player (a slider with value text,
-  and pressed state on the sound button).
-- The film has a screen-reader description (`#film-description`). The overlay and canvas are `aria-hidden`.
-- There are fallbacks for reduced motion, no WebGL and no JavaScript (see [FILM.md](FILM.md)).
+- A skip link, visible focus (accent by night, ink by day), and ARIA on the bar (a slider with value text, and a pressed
+  state on the sound button). Reaching something with the keyboard brings its scene to rest.
+- The picture is `aria-hidden`; `#world-description` describes it for screen readers. The names of the disciplines are
+  headings in the page as well as letters in the world.
+- Fallbacks for reduced motion, no WebGL2 and no JavaScript are in [FILM.md](FILM.md).

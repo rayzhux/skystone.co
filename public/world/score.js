@@ -19,8 +19,9 @@ const CHORDS = [
   [11.4, 'D2', ['D3', 'F#3', 'A3', 'C#4', 'E4'], ['D6', 'F#6', 'A6', 'E6', 'C#6']],
 ];
 
-export function createScore() {
-  const ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+/** offline: a context to render into, for exporting the film */
+export function createScore(offline) {
+  const ac = offline || new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
   const node = (type, set = {}, ...to) => {
     const n = ac[`create${type}`]();
     for (const [k, v] of Object.entries(set)) if (n[k] instanceof AudioParam) n[k].value = v; else n[k] = v;
@@ -56,11 +57,11 @@ export function createScore() {
     const g = node('Gain', { gain: 0 }, tone), o = [];
     g.gain.setTargetAtTime(1, now, 1.1);
     pad.forEach((n, k) => [-7, 6].forEach((detune, s) => {
-      const p = node('StereoPanner', { pan: (s ? 0.5 : -0.5) * (k % 2 ? 1 : 0.6) }, node('Gain', { gain: 0.026 }, g));
+      const p = node('StereoPanner', { pan: (s ? 0.5 : -0.5) * (k % 2 ? 1 : 0.6) }, node('Gain', { gain: 0.062 }, g));
       o.push(node('Oscillator', { type: 'sawtooth', frequency: hz(n), detune: detune + k }, p));
     }));
-    o.push(node('Oscillator', { type: 'sine', frequency: hz(bass) }, node('Gain', { gain: 0.15 }, g)));
-    o.push(node('Oscillator', { type: 'triangle', frequency: hz(bass) * 2 }, node('Gain', { gain: 0.035 }, g)));
+    o.push(node('Oscillator', { type: 'sine', frequency: hz(bass) }, node('Gain', { gain: 0.06 }, g)));
+    o.push(node('Oscillator', { type: 'triangle', frequency: hz(bass) * 2 }, node('Gain', { gain: 0.075 }, g))); // the octave above, for speakers that have no bass
     o.forEach((x) => x.start(now));
     voices = { g, o };
   }
@@ -98,7 +99,7 @@ export function createScore() {
     g.gain.exponentialRampToValueAtTime(0.0001, t + size * 1.4);
     o.start(t); o.stop(t + size * 1.5);
   }
-  const bell = (...notes) => notes.forEach((n, i) => ring(hz(n), { level: 0.06 / (1 + i * 0.4), decay: 3.4, ratio: 3.5, index: 2.2, pan: i * 0.3 - 0.2, late: i * 0.09 }));
+  const bell = (...notes) => notes.forEach((n, i) => ring(hz(n), { level: 0.085 / (1 + i * 0.4), decay: 3.4, ratio: 3.5, index: 2.2, pan: i * 0.3 - 0.2, late: i * 0.09 }));
 
   // moments the film passes through, in either direction
   const CUES = [
@@ -113,7 +114,7 @@ export function createScore() {
 
   let live = false, was = null, told = 0, next = 0;
   return {
-    on() { live = true; ac.resume(); master.gain.setTargetAtTime(0.85, ac.currentTime, 0.5); },
+    on() { live = true; if (!offline) ac.resume(); master.gain.setTargetAtTime(0.85, ac.currentTime, 0.5); },
     off() { live = false; master.gain.setTargetAtTime(0, ac.currentTime, 0.12); setTimeout(() => { if (!live) ac.suspend(); }, 900); },
     /** the tab went away, or came back */
     hush(yes) { if (live) { if (yes) ac.suspend(); else ac.resume(); } },
@@ -129,8 +130,8 @@ export function createScore() {
       if (now - told > 0.05) {
         told = now;
         const sun = t < 2 ? 0.12 + t * 0.18 : t < 8 ? 0.42 : Math.min(1, 0.36 + (t - 8) * 0.16);
-        tone.frequency.setTargetAtTime(240 + 1900 * sun ** 1.4 + 1500 * hold + 500 * speed, now, 0.35);
-        wind.gain.setTargetAtTime(0.012 + 0.055 * speed, now, 0.3);
+        tone.frequency.setTargetAtTime(360 + 2500 * sun ** 1.3 + 1500 * hold + 600 * speed, now, 0.35);
+        wind.gain.setTargetAtTime(0.02 + 0.085 * speed, now, 0.3);
         gale.frequency.setTargetAtTime(340 + 900 * speed, now, 0.4);
       }
       // the crystals: a few in the still air, many when they are on the move
@@ -138,7 +139,7 @@ export function createScore() {
       if (now > next) {
         next = now + 0.07 + Math.random() * (0.9 / (0.35 + 5 * speed * many + 2 * hold));
         const notes = CHORDS[chord][3], n = hz(notes[Math.floor(Math.random() * notes.length)]) * (Math.random() < 0.25 ? 2 : 1);
-        ring(n, { level: 0.007 + 0.013 * many * (0.3 + speed) + 0.01 * hold, decay: 0.8 + Math.random() * 1.4, pan: Math.random() * 1.6 - 0.8 });
+        ring(n, { level: 0.012 + 0.024 * many * (0.3 + speed) + 0.016 * hold, decay: 0.8 + Math.random() * 1.4, pan: Math.random() * 1.6 - 0.8 });
       }
     },
   };

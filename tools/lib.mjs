@@ -1,5 +1,5 @@
-// Shared plumbing for the tools: a static server for public/ and a headless Chromium with the real GPU on,
-// so WebGL renders exactly as it does in a browser.
+// Shared plumbing for the tools: a static server for public/, and a headless Chromium that draws the film the way a
+// visitor's browser does.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -53,22 +53,29 @@ export function playwright() {
   process.exit(1);
 }
 
+/** Without a GPU (a CI machine, a container) Chromium draws in software: slowly, but the picture is the same. */
 export function launch({ args = [] } = {}) {
   const gpu = process.platform === 'darwin'
     ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
-    : ['--enable-gpu', '--ignore-gpu-blocklist'];
+    : ['--enable-gpu', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'];
   // CHROMIUM_PATH points at a specific Chromium build when Playwright's default one is not installed
   return playwright().chromium.launch({ headless: true, args: [...gpu, ...args], executablePath: process.env.CHROMIUM_PATH || undefined });
 }
 
-/** Open the film in export mode (page chrome hidden, fixed pixel size) and wait until it is ready. */
-export async function openFilm(browser, url, { w, h, scale = 1, particles = 1024, clean = false }) {
-  const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: scale });
-  const page = await context.newPage();
+/**
+ * Open a page of the site with the film held on one moment, and wait until it is drawn. The page then answers to
+ * window.__world.show(t, seconds), which scrolls to a film time and draws it.
+ * bare leaves only the picture, without words, controls or grain. tier sets the detail, stone picks which one.
+ */
+export async function openHeld(browser, url, { w, h, scale = 1, path = '/', t = 0, bare = false, tier = 'high', stone = STONE, ...context }) {
+  const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: scale, ...context });
+  const page = await ctx.newPage();
   page.on('pageerror', (e) => console.error('pageerror:', e.message));
-  const q = `export&w=${Math.round(w * scale)}&h=${Math.round(h * scale)}&n=${particles}${clean ? '&clean' : ''}`;
-  await page.goto(`${url}/?${q}`, { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => window.__film && window.__film.ready, null, { timeout: 60000 });
+  await page.goto(`${url}${path}?gpu=any&tier=${tier}&t=${t}${bare ? '&bare' : ''}#stone-${stone}`, { waitUntil: 'load' });
+  await page.waitForFunction(() => document.documentElement.dataset.ready === 'held', null, { timeout: 90000 });
   await page.evaluate(() => document.fonts.ready);
-  return { page, context };
+  return { page, context: ctx };
 }
+
+/** the stone in every picture that is made in advance */
+export const STONE = '250115-070707';

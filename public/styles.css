@@ -94,7 +94,7 @@ button { font: inherit; color: inherit; letter-spacing: inherit; background: non
 .world-canvas { display: none; }
 .is-world .world-canvas { display: block; }
 /* a breath of shade at both edges of the night, so the controls read over anything */
-.is-world .world::after {
+.is-world .world::after, .is-stills .world::after {
   content: ''; position: absolute; inset: 0; transition: opacity 0.8s;
   background: linear-gradient(rgba(11, 12, 16, 0.46), rgba(11, 12, 16, 0) 17%, rgba(11, 12, 16, 0) 84%, rgba(11, 12, 16, 0.42));
 }
@@ -174,6 +174,7 @@ main, .footer { position: relative; z-index: 1; }
 .is-world .discipline .caption { position: absolute; left: var(--x, var(--pad)); top: var(--y, 70%); padding-right: var(--pad); }
 .is-world .discipline h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .is-world .discipline p { margin-top: 1em; }
+.is-stills .discipline .pin { justify-content: flex-end; padding-bottom: 15svh; }
 
 /* 8-12 · stages */
 .stage h3 { font-size: var(--title); line-height: 1.02; letter-spacing: -0.04em; }
@@ -204,7 +205,8 @@ main, .footer { position: relative; z-index: 1; }
 
 /* 15 · the name, in daylight */
 .is-world .footer .pin, .is-stills .footer .pin { justify-content: flex-end; }
-.footer-mark { font-size: 21vw; font-weight: 600; line-height: 0.95; letter-spacing: -0.055em; margin-left: -0.04em; }
+.footer-mark { font-size: 19.5vw; font-weight: 600; line-height: 0.95; letter-spacing: -0.055em; margin-left: -0.04em; white-space: nowrap; }
+.footer-mark .wordmark-sun { width: 0.15em; height: 0.15em; margin-left: 0.09em; transform: none; }
 .is-world .footer-mark, .is-stills .footer-mark { display: none; }
 .footer-foot { display: grid; grid-template-columns: minmax(16em, 1.1fr) minmax(0, 1.5fr) auto; gap: 24px clamp(32px, 5vw, 96px); align-items: end; }
 .footer-line { font-size: 1.12em; font-weight: 500; letter-spacing: -0.015em; }
@@ -384,13 +386,14 @@ html:has(.legal), .legal .curtain { background: var(--paper); }
 
 /* ---------------------------------------------------------------- without the film: a sky from ink to paper */
 html:not(.is-world, .is-stills) body.home {
-  background: linear-gradient(#0b0c10, #11121a 34%, #2b1c1a 50%, #a5602f 59%, #f2a65e 64%, #f4f2ee 72%);
+  background: linear-gradient(#0b0c10, #11121a 36%, #2b1c1a 53%, #8f522a 63%, #f2a65e 67%, #f4f2ee 74%);
 }
 html:not(.is-world, .is-stills) .scene { padding: 12vh 0; }
 html:not(.is-world, .is-stills) .hero { padding: 40vh 0 12vh; }
 html:not(.is-world, .is-stills) .pin { padding-top: 0; padding-bottom: 0; }
 html:not(.is-world, .is-stills) .client-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(15em, 1fr)); gap: 2em; margin-top: 3em; }
-html:not(.is-world, .is-stills) .hero-place { top: calc(26px - 40vh); }
+html:not(.is-world, .is-stills) .hero-place { display: none; }
+html:not(.is-world, .is-stills) .nav { position: absolute; }
 
 /* one held moment, for the tools */
 .is-held *, .is-held *::before, .is-held *::after { transition: none !important; animation: none !important; }

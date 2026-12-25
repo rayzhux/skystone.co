@@ -1,74 +1,96 @@
-// Export the film to MP4: the score rendered offline, then every frame captured frame-exact at 2x and encoded.
-//   exports/skystone-film-3840x2160.mp4   4K master
-//   exports/skystone-film-1920x1080.mp4   1080p, downsampled from the 4K frames
-//   exports/skystone-film-1080x1920.mp4   vertical cut (the film recomposes itself for tall frames)
+// Export the film to MP4, with the score: the ride a visitor gets from the play button, at an even pace.
+//   exports/skystone-film-1920x1080.mp4
+//   exports/skystone-film-1080x1920.mp4     the vertical cut; the film reframes itself for tall windows
 //
-// Usage: node tools/export.mjs [wide|tall]    both cuts by default
-// Needs: Playwright (see tools/lib.mjs) and ffmpeg on PATH. Takes a few minutes.
+// Usage: node tools/export.mjs [wide|tall] [--size=1280x720] [--fps=30] [--tier=high] [--part=1/3] [--keep]
+// Needs: Playwright (see tools/lib.mjs) and ffmpeg on PATH. Without a GPU a frame takes about a second: run the parts
+// (--part=1/3, 2/3, 3/3) side by side, each leaves its frames behind, and the last one started without --part joins them.
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { ROOT, base, launch, openFilm } from './lib.mjs';
+import { ROOT, base, launch, openHeld } from './lib.mjs';
 
-const FPS = 30;
-const PARTICLES = 1024;
+const flag = (name, or) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? or;
+const FPS = +flag('fps', 30), part = flag('part'), tier = flag('tier', 'high'), size = flag('size')?.split('x').map(Number);
+const CUTS = { wide: [1920, 1080], tall: [1080, 1920] };
+const which = Object.keys(CUTS).filter((k) => process.argv.includes(k));
 const OUT = path.join(ROOT, 'exports');
-const CUTS = {
-  wide: {
-    size: [1920, 1080],
-    encodes: [
-      { file: 'skystone-film-3840x2160.mp4', vf: null, maxrate: '45M' },
-      { file: 'skystone-film-1920x1080.mp4', vf: 'scale=1920:1080:flags=lanczos', maxrate: '16M' },
-    ],
-  },
-  tall: {
-    size: [1080, 1920],
-    encodes: [{ file: 'skystone-film-1080x1920.mp4', vf: 'scale=1080:1920:flags=lanczos', maxrate: '16M' }],
-  },
-};
-const which = process.argv[2] ? [process.argv[2]] : Object.keys(CUTS);
+
+// film time against seconds: a rest at every scene, a move of a second and a half between two
+const REST = 0.75, MOVE = 1.5, OPEN = 2.6, CLOSE = 2.6;
+const STOPS = [0, 1.02, 1.55, 2.02, 3.01, 4.02, 5.02, 6.05, 7.01, 8.01, 9.01, 10.01, 11.01, 12.01, 13.1, 14.01, 15];
+const KEYS = [];
+let s = 0;
+STOPS.forEach((t, i) => {
+  const rest = i === 0 ? OPEN : i === STOPS.length - 1 ? CLOSE : REST;
+  KEYS.push([s, t], [s += rest, t]);
+  s += MOVE;
+});
+const SECONDS = KEYS.at(-1)[0];
+/** never quite still: the rests drift on at a tenth of the speed */
+function filmAt(sec) {
+  let i = 0;
+  while (i < KEYS.length - 2 && sec > KEYS[i + 1][0]) i++;
+  const [a, x] = KEYS[i], [b, y] = KEYS[i + 1], k = Math.min(1, Math.max(0, (sec - a) / (b - a)));
+  return x + (y - x) * (k * k * (3 - 2 * k));
+}
 
 fs.mkdirSync(OUT, { recursive: true });
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'skystone-export-'));
 const server = await base(process.env.BASE);
 const browser = await launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const frames = Math.round(SECONDS * FPS);
 
-// the score, rendered offline with the same cue sheet the site plays live
-const wav = path.join(tmp, 'score.wav');
-{
-  const { page, context } = await openFilm(browser, server.url, { w: 640, h: 360, particles: 64 });
-  const r = await page.evaluate(() => window.__film.audio());
-  fs.writeFileSync(wav, Buffer.from(r.base64, 'base64'));
-  await context.close();
-  console.log('score rendered');
-}
-
-for (const name of which) {
-  const cut = CUTS[name];
-  const [w, h] = cut.size;
-  const dir = path.join(tmp, name);
-  fs.mkdirSync(dir);
-  const { page, context } = await openFilm(browser, server.url, { w, h, scale: 2, particles: PARTICLES });
-  const n = Math.round((await page.evaluate(() => window.__film.duration)) * FPS);
-  for (let i = 0; i < n; i++) {
-    await page.evaluate((t) => window.__film.seek(t), i / FPS);
-    await page.screenshot({ path: path.join(dir, `f${String(i).padStart(5, '0')}.jpg`), type: 'jpeg', quality: 95 });
-    if (i % 90 === 0) console.log(`${name}: frame ${i}/${n}`);
+for (const name of which.length ? which : Object.keys(CUTS)) {
+  const [w, h] = size || CUTS[name], dir = path.join(OUT, `frames-${name}-${w}x${h}`), file = (i) => path.join(dir, `f${String(i).padStart(5, '0')}.jpg`);
+  fs.mkdirSync(dir, { recursive: true });
+  const [k, n] = part ? part.split('/').map(Number) : [1, 1], from = Math.floor(((k - 1) * frames) / n), to = Math.floor((k * frames) / n);
+  const todo = [];
+  for (let i = from; i < to; i++) if (!fs.existsSync(file(i))) todo.push(i);
+  const { page, context } = await openHeld(browser, server.url, { w, h, bare: true, tier });
+  for (const i of todo) {
+    const sec = i / FPS, t = filmAt(sec);
+    const shot = await page.evaluate(([time, clock, rise, gate]) => {
+      const { world, view, direct } = window.__world, scene = direct(time, clock, { ...view, rise, gate });
+      scene.look.grain = 0.012;
+      world.render(scene);
+      return document.querySelector('.world-canvas').toDataURL('image/jpeg', 0.95).split(',')[1];
+    }, [t, 6 + sec, Math.min(1, Math.max(0, (sec - 0.5) / 1.9)), Math.min(1, sec / 1.5) ** 2 * (3 - 2 * Math.min(1, sec / 1.5))]);
+    fs.writeFileSync(`${file(i)}.part`, Buffer.from(shot, 'base64'));
+    fs.renameSync(`${file(i)}.part`, file(i));
+    if (i % 60 === 0) console.log(`${name}: frame ${i} of ${from}-${to}`);
+  }
+  if (!part) {
+    // the score, rendered offline from the same film times
+    const wav = path.join(dir, 'score.wav');
+    fs.writeFileSync(wav, Buffer.from(await page.evaluate(renderScore, [Array.from({ length: frames }, (_, i) => filmAt(i / FPS)), FPS]), 'base64'));
+    const out = path.join(OUT, `skystone-film-${w}x${h}.mp4`);
+    execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', String(FPS), '-i', path.join(dir, 'f%05d.jpg'), '-i', wav,
+      '-c:v', 'libx264', '-preset', 'slow', '-crf', '19', '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', out]);
+    if (!process.argv.includes('--keep')) fs.rmSync(dir, { recursive: true, force: true });
+    console.log(`wrote ${path.relative(ROOT, out)} (${SECONDS.toFixed(1)} s, ${(fs.statSync(out).size / 1e6).toFixed(1)} MB)`);
   }
   await context.close();
-  for (const e of cut.encodes) {
-    const out = path.join(OUT, e.file);
-    execFileSync('ffmpeg', [
-      '-loglevel', 'error', '-y', '-framerate', String(FPS), '-i', path.join(dir, 'f%05d.jpg'), '-i', wav,
-      ...(e.vf ? ['-vf', e.vf] : []),
-      '-c:v', 'libx264', '-preset', 'slow', '-tune', 'film', '-crf', '18', '-maxrate', e.maxrate, '-bufsize', `${parseInt(e.maxrate, 10) * 2}M`,
-      '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-c:a', 'aac', '-b:a', '256k', '-shortest', '-movflags', '+faststart', out,
-    ]);
-    console.log(`wrote ${path.relative(ROOT, out)} (${(fs.statSync(out).size / 1e6).toFixed(0)} MB)`);
-  }
 }
-
 await browser.close();
 await server.close();
-fs.rmSync(tmp, { recursive: true, force: true });
+
+/** runs in the page: plays the score against a list of film times and returns a 16-bit WAV file in base64 */
+async function renderScore([times, fps]) {
+  const { createScore } = await import('/world/score.js');
+  const rate = 44100, seconds = times.length / fps, ac = new OfflineAudioContext(2, Math.ceil(seconds * rate), rate), score = createScore(ac);
+  score.on();
+  for (let i = 1; i < times.length; i++) {
+    ac.suspend(i / fps).then(() => { score.follow(times[i], (times[i] - times[i - 1]) * fps, 0); ac.resume(); });
+  }
+  const sound = await ac.startRendering(), n = sound.length, bytes = new DataView(new ArrayBuffer(44 + n * 4));
+  const text = (at, v) => [...v].forEach((c, i) => bytes.setUint8(at + i, c.charCodeAt(0)));
+  text(0, 'RIFF'); bytes.setUint32(4, 36 + n * 4, true); text(8, 'WAVEfmt '); bytes.setUint32(16, 16, true);
+  bytes.setUint16(20, 1, true); bytes.setUint16(22, 2, true); bytes.setUint32(24, rate, true); bytes.setUint32(28, rate * 4, true);
+  bytes.setUint16(32, 4, true); bytes.setUint16(34, 16, true); text(36, 'data'); bytes.setUint32(40, n * 4, true);
+  const [l, r] = [sound.getChannelData(0), sound.getChannelData(1)], fade = (i) => Math.min(1, i / (rate * 0.4), (n - i) / (rate * 1.6));
+  for (let i = 0; i < n; i++) for (const [c, d] of [l, r].entries()) bytes.setInt16(44 + i * 4 + c * 2, Math.max(-1, Math.min(1, d[i] * fade(i))) * 32767, true);
+  let out = '';
+  const all = new Uint8Array(bytes.buffer);
+  for (let i = 0; i < all.length; i += 32768) out += String.fromCharCode(...all.subarray(i, i + 32768));
+  return btoa(out);
+}

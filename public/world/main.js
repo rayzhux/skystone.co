@@ -52,6 +52,7 @@ function wearTheSky(t, sky) {
 function showStills() {
   root.classList.remove('is-world', 'is-holding');
   root.classList.add('is-stills');
+  removeEventListener('scroll', early);
   curtain.hidden = true;
   document.querySelectorAll('[data-bar], [data-hold], [data-keepsake]').forEach((el) => { el.hidden = true; }); // they work the live film
   words.forEach((el) => { el.style.opacity = ''; });
@@ -59,7 +60,9 @@ function showStills() {
   const box = $('.world-stills'), shown = new Map();
   let now = '';
   const paint = () => {
-    const y = scrollY, s = timeline.sceneAt(y), shape = innerWidth / innerHeight < 0.95 ? 'tall' : 'wide', id = `${shape}/${s.still}`;
+    const y = scrollY, s = timeline.sceneAt(y), aspect = innerWidth / innerHeight, named = s.from < 0.4 || s.from > 14.6;
+    // the two pictures that carry the name keep all of it in view, so a squarish window gets the squarish picture
+    const shape = aspect < 0.62 ? 'tall' : aspect < (named ? 1.2 : 0.95) ? 'mid' : 'wide', id = `${shape}/${s.still}`;
     root.classList.toggle('is-day', s.day);
     root.classList.toggle('is-named', s.from > 0.4 && s.from < 15);
     root.style.backgroundColor = s.day ? '#F4F2EE' : '#0B0C10';
@@ -203,7 +206,8 @@ const controls = (() => {
 // ---------------------------------------------------------------- live
 async function goLive() {
   const progress = (p) => curtain.style.setProperty('--p', p.toFixed(3));
-  await Promise.all([document.fonts?.load('600 40px Geist', 'Skystone'), document.fonts?.load('300 40px Geist', 'Skystone')].map((p) => Promise.resolve(p).catch(() => {})));
+  const fonts = ['600 40px Geist', '300 40px Geist'].map((f) => Promise.resolve(document.fonts?.load(f, 'Skystone')).catch(() => {}));
+  await Promise.race([Promise.all(fonts), new Promise((r) => { setTimeout(r, 3000); })]);
   const world = await createWorld(canvas, { seed: stone.seed, tier: query.get('tier') || undefined, software: query.get('gpu') === 'any', onProgress: (p) => progress(p * 0.86) });
   const captions = [...document.querySelectorAll('.discipline .caption')], heroFoot = $('.hero-foot'), lastFoot = $('.footer-foot');
   if (captions.length) world.setWords(WORD_LINES);
@@ -233,7 +237,6 @@ async function goLive() {
       c.style.setProperty('--y', `${(at.y * h).toFixed(1)}px`);
     });
   }
-  root.classList.add('is-world');
   fit(true);
   timeline.measure();
   controls.show();
@@ -294,13 +297,19 @@ async function goLive() {
   }
 
   // ---- frames
-  const draw = () => { const s = direct(film.t, clock, view); if (held !== null && query.has('bare')) s.look.grain = 0; world.render(s); return s; };
+  const bare = held !== null && query.has('bare');
+  const draw = () => {
+    const s = direct(film.t, clock, bare ? { ...view, words: null } : view);
+    if (bare) s.look.grain = 0;
+    world.render(s);
+    return s;
+  };
   const snap = () => { film = { t: timeline.timeAt(scrollY), v: 0 }; };
 
   if (held !== null) { // one moment, for the tools
     root.classList.add('is-held');
-    root.classList.toggle('is-bare', query.has('bare'));
-    Object.assign(view, { gate: 1, rise: 1, pointer: null, words: query.has('bare') ? null : view.words });
+    root.classList.toggle('is-bare', bare);
+    Object.assign(view, { gate: 1, rise: 1, pointer: null });
     const show = (t, seconds = 12, more = {}) => {
       Object.assign(view, more);
       film.t = t;
@@ -320,6 +329,7 @@ async function goLive() {
   }
 
   // the night opens from a line, like a gate; the day comes up out of its own white
+  if (Math.abs(scrollY - placed) < 2) place(); // unless the visitor has moved on by now
   snap();
   const home = film.t, bright = home > 10.5, first = direct(home, 0, view).sky, white = printed(first.mid);
   wearTheSky(home, first);
@@ -409,12 +419,33 @@ async function goLive() {
     if (opened < 0.2) curtain.hidden = true;
   }
   root.dataset.ready = 'live';
+  removeEventListener('scroll', early);
   requestAnimationFrame(tick);
 }
 
 // ---------------------------------------------------------------- start
+let placed = 0;
+/** go to the scene the address names */
+function place() {
+  const el = location.hash.length > 1 && !stoneFrom(location.hash) && document.getElementById(location.hash.slice(1));
+  if (el) scrollTo(0, timeline.restOf(el)?.y || 0);
+  placed = scrollY;
+}
+/** until there is a picture the words already stand where they will, over a plain sky of about the right colour */
+function early() {
+  const s = timeline.sceneAt(scrollY);
+  root.classList.toggle('is-day', s.day);
+  root.classList.toggle('is-named', s.from > 0.4 && s.from < 15);
+  curtain.style.background = s.day ? 'var(--paper)' : '';
+  timeline.present(scrollY);
+}
 try { history.scrollRestoration = 'manual'; } catch { /* sandboxed */ }
-const place = () => { const el = location.hash.length > 1 && !stoneFrom(location.hash) && document.getElementById(location.hash.slice(1)); if (el) scrollTo(0, timeline.restOf(el)?.y || 0); };
+const still = held === null && (reduce.matches || navigator.connection?.saveData);
+root.classList.toggle('is-world', !still);
+root.classList.toggle('is-stills', Boolean(still));
+timeline.measure();
 place();
-if (held === null && (reduce.matches || navigator.connection?.saveData)) showStills();
-else goLive().then(place).catch((e) => { console.warn('The live world is not available here:', e.message); showStills(); place(); });
+early();
+addEventListener('scroll', early, { passive: true });
+if (still) showStills();
+else goLive().catch((e) => { console.warn('The live world is not available here:', e.message); showStills(); });

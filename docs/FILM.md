@@ -1,169 +1,113 @@
 # The film
 
-The hero of skystone.co is a fifteen-second film rendered live in the browser with WebGL2: no video file, no
-libraries, no build step. The same code renders the site's imagery and the exported MP4s.
-
-It is made of abstract light only. There are no buildings, objects or landscapes, by design.
+The page is one continuous shot, rendered live in the browser with WebGL2: no video file, no libraries, no build step.
+Film time is the scroll position. It runs from 0, the last minute before dawn, to 15, full day.
 
 ## Timeline
 
-120 BPM, so one beat is 0.5 s and one bar is 2 s. Each discipline gets one bar, and every morph lands on a beat.
-
-| Time | Chapter | Form | What happens |
-| --- | --- | --- | --- |
-| 0.0–1.5 | Horizon | `POINT` | A point of light ignites at 0.3 s and draws a horizon out from itself. The exported film also shows the name. |
-| 1.5–3.5 | Investment Advisory | `SPIRAL` | The point bursts into a spiral galaxy (1.15–2.45): two beaded arms and a golden-angle core that turns faster at its heart. The camera cranes up over it. |
-| 3.5–5.5 | Management Consulting | `FLOW` | The galaxy unspools into 64 tangled threads (3.05–3.9). A front then combs them into parallel strands (3.95–5.05); one strand in six is gold. |
-| 5.5–7.5 | Programme Management | `RINGS` | The threads curl into seven orbits at different tilts (5.05–5.85). They fall into one plane, and their bright heads line up (6.0–7.0). |
-| 7.5–9.5 | Implementation & Oversight | `LATTICE` | The orbits snap into a lattice from the bottom up, with overshoot (7.05–7.95). A scan ring then rises through it (8.05–9.1). |
-| 9.5–11.5 | Strategic Insights | `FIELD` | The lattice drops into a field of points (9.05–9.85). The noise settles (9.7–11.1) as a single signal rises through it (10.0–11.0). |
-| 11.5–15.0 | Skystone | `POINT` → `HORIZON` | Everything collapses into the point (11.25–12.1), with an impact at 12.1. The horizon spreads again (12.15–13.3) and the mark appears (12.55–14.3). The frame fades to black by 14.97, so the loop is seamless. |
-
-On the site, the page title (top left) stays up through the chapters and steps aside for the mark. Discipline
-titles sit lower left, over a soft scrim.
+| Film time | Section | What happens |
+| --- | --- | --- |
+| 0 | Hero | The stone hangs over the name. The sun is the full stop after it. |
+| 1 | Practice | The stone crosses the sun, which flares on its edge: an eclipse, whichever stone it is. |
+| 1.5–2 | Practice | It opens. Light finds its way through the joints, then through the crystals inside. |
+| 2.5 | Services | It breaks. |
+| 3 | Investment Advisory | A spiral in which every turn stands taller than the last. |
+| 4 | Management Consulting | A tangle, combed into parallel currents by a front that passes through it. |
+| 5 | Programme Management | Seven orbits at different tilts fall into one plane. The large pieces are a stone again. |
+| 6 | Implementation & Oversight | A lattice locks together from the bottom up, and a sheet of light scans it. |
+| 7 | Strategic Insights | A sea of crystal settles until one line of light runs through it. |
+| 8 | Process | The stone takes the crystals with it and starts to climb. |
+| 9–12 | Four stages | A cloud deck between each stage and the next. The sky goes from ink to accent to paper. |
+| 13 | Clients | The stone divides in four. |
+| 14 | Contact | It closes. |
+| 15 | Footer | The name in ink, and the sun as its full stop, in the exact accent colour. |
 
 ## How it works
 
-One clock drives everything. `director.evaluate(t)` is a pure function from film time to a complete frame
-description: camera, particle forms and morph, lines, backdrop and grade. `overlay.update(t)` does the same for
-the DOM typography. Nothing accumulates between frames, which is what makes the film pausable, scrubbable,
-loopable and exportable frame-exact.
+`direct(t, clock, view)` in `director.js` is a pure function from film time to a complete description of one frame:
+camera, sun, sky, cloud, matter, letters and lens. The engine turns one description into one picture and keeps nothing
+between frames. That is what lets the scroll run it in either direction, jump anywhere, and render any moment alone.
 
 ```
-director.js  evaluate(t) ─► frame { camera, field, lines, backdrop, post, anchors }
-film.js      render(t): evaluate(t) and evaluate(t − shutter), then
-             field.simulate ─► backdrop ─► lines ─► field.draw ─► post
-overlay.js   update(t): titles and the mark (DOM, letter by letter)
-main.js      the player: clock, controls, visibility, adaptive resolution, export API
-audio.js     the score: WebAudio synthesis on the same clock, live or rendered offline
+index.html    data-from / data-to on each .scene: which moment of the film it holds
+timeline.js   scroll position ─► film time, and the words of each scene arriving and leaving
+main.js       input, the spring between scroll and film, the bar, fallbacks
+director.js   film time ─► a description of the frame
+engine.js     the description ─► the picture:
+                shadow map ─► stone, crystals, letters (multisampled) ─► sky ─► haze and clouds ─► motes ─► lens ─► titles
 ```
 
-### The light field (`field.js`)
+| File | What it holds |
+| --- | --- |
+| `stone.js` | Cuts a stone from a seed: a convex hull of chiselled planes, a vein, and a Voronoi fracture into about 370 pieces that fit each other exactly |
+| `pieces.js` | The pieces, the loose crystals and the motes. Amber is refracted by following the ray through each piece's own planes |
+| `glsl.js` | Shared shader code: the sky, the shadow, the poses of every form, and the morph between two of them |
+| `atmosphere.js` | The sky and sun, volumetric haze that the stone casts shadows through, and the cloud decks |
+| `post.js` | Depth of field, bloom, the streak, light shafts, lens flare, and the grade |
+| `type.js`, `glyphs.js` | The 3D wordmark and numerals, and the titles that stand in the picture |
+| `noise.js` | Bakes the noise volumes on the GPU at the start |
+| `keepsake.js` | The stone of a visit: its number, its picture, its link |
+| `score.js` | The sound, synthesised live and led by the film. Loaded only when someone turns it on |
+| `gl.js`, `math.js` | Thin WebGL2 and math helpers |
 
-- **Simulation.** A full-screen pass over a `side × side` float texture computes each particle's position,
-  size and colour.
-  - Positions come from analytic forms (see below) of particle id, hashed randoms and time.
-  - A morph mixes two forms, with per-particle stagger, easing, noise, swirl and lift.
-  - The last 10% of particles are ambient dust.
-  - About one particle in seventy is a twinkling sparkle.
-  - A world-space scan plane can light up whatever it passes through.
-- **Motion blur.** The simulation runs twice per frame, at `t` and at `t − shutter`. The draw pass stretches
-  each particle into a streak between its two screen positions. Because both positions are pure functions of
-  time, blur is exact and independent of frame rate.
-- **Draw.** One instanced quad per particle, a gaussian capsule with additive blending into an HDR target.
-  - Depth of field widens each disc by its circle of confusion.
-  - A particle's light is conserved, spread over its disc and along its streak, so defocus and speed dim it
-    rather than brighten it.
-- **Particle budgets.** 65k particles on phones, 147k on mid-range machines, 262k on fast desktops and up to
-  1M for stills and exports.
-  - Energy and size scale with the count, so every tier looks the same.
-  - Per-particle energy scales with the render height, so every resolution looks the same.
+### Composition
 
-### Forms
+Every shot is framed twice, for wide and for tall windows, and blended between the two by aspect ratio. Words belong at
+the left of wide frames and at the foot of tall ones, so the lens is shifted, not the camera turned: verticals stay
+straight and the horizon stays level.
 
-Each form is a GLSL function in `field.js`. Its parameters are set in `director.js` (`formDef`).
+`view.feet` tells the director how much of the frame the page needs at its foot in the first shot, in the last shot and
+under a discipline's name. In return `heroSpot` and `titleSpot` tell the page where to put what belongs to the picture.
 
-| Form | Parameters (`director.js`) | Notes |
-| --- | --- | --- |
-| `POINT` | radius, lit fraction, brightness | Only 2% of particles are lit while gathered here, so the point never flares. The rest are born as they leave it. |
-| `HORIZON` | `HORIZON` half-length, thickness, sun fraction, sun radius | A band brightest at its centre, with a small sun on it. |
-| `SPIRAL` | `SPIRAL` R, cone height, spin, arms, tightness, thickness | Three populations by index range: arms (spine, envelope, knots), golden-angle seeds, and a halo. Rotation is differential. |
-| `FLOW` | `FLOW` length, width, speed, lanes, front, front width, tangle amplitude, frequency, twist | Tangle noise runs along each thread, so a tangled thread is still a line. The front moves via `flowFront(t)`. |
-| `RINGS` | `RINGS` radius, speed, alignment | Ring orientations are `uRing[7]` matrices from `ringFrames(t)`, and the line layer uses the same matrices. |
-| `LATTICE` | `LATTICE` half-size, nodes per axis, spherical crop | Transformed by `latticeMat(t)`; the matching line set is built in `lineSets()`. |
-| `FIELD` | `FIELD` size, noise amplitude, noise frequency, signal amplitude, width, phase | A grid of points; `fieldNoise(t)` and `fieldSignal(t)` drive the story. |
+### Colour
 
-### The rest of the frame
-
-- **`lines.js`**: hairlines with trim and draw-on. They cover the horizon, the orbit rings, the lattice edges,
-  the combed strands and the signal. The geometry is static; the director only moves, scales and trims it.
-- **`backdrop.js`**: the void. It is ink with a slow haze, a warm glow wherever the light is, and a faint
-  horizon band.
-- **`post.js`**:
-  - Dual-filter bloom, light shafts from the sun position, and an exponential tone map.
-  - Split tone, vignette and grain.
-  - Zoom blur and chromatic aberration, used only on transitions.
-  - Impacts are exposure pulses, not white flashes, so the frame never washes grey.
-- **Composition**: `camera.shift` is a lens shift. It moves the forms up and right while a title is on screen,
-  and up only on tall frames.
+The print's tone curve is a plain exponential, so it can be inverted: `print('#F2A65E')` in `director.js` is the scene
+value that comes out as exactly that colour. The last frame uses it for the paper sky and the accent sun.
 
 ## Changing the film
 
-- **Retime or add a chapter.** Keep these in step:
-  - `CHAPTERS`, `SEQ`, `CAM`/`TGT`/`FOV`/`ROLL` and the `look()` keys in `director.js`.
-  - `TITLES` in `overlay.js`.
-  - The bars in `audio.js`.
-  - The `is-quiet` window and `POSTER_T` in `main.js`.
-  - The `data-seek` values on the service images in `index.html`.
-  - The expectations in `tools/check.mjs`.
-- **A new form.** Write the GLSL function, give it a `FORM` id, add its parameters to `formDef` and add a
-  morph to `SEQ`.
-  - Every segment must start exactly where the previous one ended, or particles pop.
-  - Check continuity by rendering frames at ±20 ms around each boundary.
-- **The look.** Most tuning lives in `look()` in `director.js`:
-  - intensity, dust, aperture (depth of field) and shutter (motion blur);
-  - the scan, the backdrop glow, and exposure pulses;
-  - zoom blur, chromatic aberration, light shafts, bloom and the end fade.
-- **Copy.** Chapter titles and the end card are in `overlay.js`. The screen-reader description of the film is
-  in `index.html` (`#film-description`).
+- **Move a scene in time.** Change its `data-from` and `data-to` in the page. The film slows into each scene and out of
+  it by itself.
+- **Change a shot.** Edit its row in `SHOTS`. Everything between two rows is one smooth move.
+- **Change the light.** Sun, sky, cloud and lens are tracks of `[time, value]` pairs in `direct()`.
+- **A new form.** Write its pose in `glsl.js`, give it a `FORM` id, add its parameters to `par` and a `go(...)` to the
+  list of moves in `direct()`. Each move starts from the form the previous one ended in.
+- **After any of these,** run `npm run stills`, so that visitors without the live film see the same thing.
 
-## Stills, poster and social card
+Query parameters, for looking at one thing at a time:
 
-`film.renderStill(t, opts)` makes a long exposure:
-- It renders `samples` sub-frames across `span` seconds, each with a shutter covering exactly its slice, so
-  trails are continuous.
-- It sums them in HDR, adds the last sub-frame again (`head`) for crisp particle heads, and grades once.
-- A still can frame its own shot. `camera`, `field` and `post` overrides apply to every sub-frame, and
-  `lines: false` drops the line layer.
+| Parameter | Effect |
+| --- | --- |
+| `?t=6.05` | Hold one moment. `window.__world.show(t, seconds)` then draws any other. |
+| `&clock=20` | The time on the clock that everything moving by itself follows |
+| `&bare` | Only the picture: no words, controls or grain |
+| `?tier=high\|medium\|low` | The amount of detail, instead of guessing it from the machine |
+| `?gpu=any` | Accept software rendering (slow) |
+| `#stone-250115-070707` | One particular stone |
 
-`tools/stills.json` holds every image on the site and its exact settings. Each still is rendered at 2× with a
-million particles, then downsampled:
-- the five discipline images;
-- the contact horizon, lifted into the upper third;
-- `film/poster.jpg`, the fallback when the live film cannot run;
-- `film/og.jpg`, the social card.
+## Fallbacks
 
-```bash
-npm run stills                           # all of them
-node tools/stills.mjs horizon poster     # just some
-```
+- **Reduced motion, data saver, no WebGL2, software rendering, a lost context, or a machine that cannot keep up**: one
+  still picture per scene, from `public/stills/`, cross-faded as the page scrolls. Three shapes are kept so that no
+  window has to crop a composition: `wide` (16:10), `mid` (4:5) and `tall` (phones).
+- **No JavaScript, or a script that does not arrive**: plain text over a sky that goes from ink to paper.
+- **Print**: black on white.
 
-Rendering is deterministic: re-rendering an unchanged job reproduces the same file.
+## Performance
+
+Detail comes in three tiers, chosen from the kind of pointer, the number of cores and the memory. On top of that the
+page measures itself: it times a frame before the curtain opens, lowers its resolution when frames run long (down to
+half), raises it again when there is room, and hands over to the stills if even that is not enough. Haze and cloud are
+marched at a quarter of the resolution and laid back along the edges of the picture.
+
+`npm run perf` prints milliseconds per frame for each scene. Run it on a machine with a GPU.
 
 ## Exports
 
 ```bash
-npm run export          # exports/skystone-film-3840x2160.mp4, -1920x1080.mp4, -1080x1920.mp4
-node tools/export.mjs tall
+npm run stills                     # every still and the link preview card
+node tools/stills.mjs tall hero    # just one
+npm run export                     # exports/skystone-film-1920x1080.mp4 and -1080x1920.mp4, with the score
 ```
 
-The export works in three steps:
-1. The score is rendered offline from the same cue sheet the site plays live.
-2. Every frame is captured frame-exact at 2×, with a million particles.
-3. The frames are encoded with H.264 (CRF 18) and AAC audio.
-
-The vertical cut recomposes itself: wider field of view, lens shift upward and larger type.
-
-## Fallbacks and accessibility
-
-- **`prefers-reduced-motion`**: no autoplay. The end card holds as a still, with a Play button.
-- **No WebGL2, float render targets unavailable, or the context is lost**: the poster stands in and the
-  player hides. The poster is only fetched in that case.
-- **No JavaScript**: a `<noscript>` poster is shown.
-- **Sound**: only after a click. While sound is on, the film follows the audio clock.
-- **Off-screen**: the film stops rendering when the practice section covers it, or when the tab is hidden.
-
-## Performance
-
-These are render costs (GPU-synchronised, ms per frame) measured with `npm run perf` on an Apple-silicon
-laptop. Each range spans the machine idle and cool, and the same machine under sustained load.
-
-| Profile | Resolution | Particles | Average | Slowest moment |
-| --- | --- | --- | --- | --- |
-| Laptop (Retina) | 2040×1275 | 262k | 8–15 ms | 12–34 ms (the lattice-to-field morph, 9.6 s) |
-| Desktop 1080p | 1920×1080 | 262k | 8–13 ms | 13–19 ms |
-| Phone profile | 624×1350 | 65k | 4–7 ms | 6–9 ms |
-
-The budget is 16.7 ms. When frames run long, the page lowers its render scale (down to 50%) and raises it again
-when there is headroom, so slower machines trade resolution, not frame rate. Numbers on other GPUs will
-differ; run `npm run perf` there.
+Rendering is deterministic: the same moment of the same stone always gives the same picture.

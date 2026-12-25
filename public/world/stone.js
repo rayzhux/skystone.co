@@ -106,6 +106,8 @@ export function cutStone(seed, { pieces = 380, size = 2.75 } = {}) {
   const inside = (p, m) => hull.every((f) => v3.dot(f.n, p) < f.d - m);
   const lo = [9, 9, 9], hi = [-9, -9, -9];
   hull.forEach((f) => f.v.forEach((p) => p.forEach((x, k) => { lo[k] = Math.min(lo[k], x); hi[k] = Math.max(hi[k], x); })));
+  const corners = [];
+  hull.forEach((f) => f.v.forEach((p) => { if (corners.every((c) => v3.len(v3.sub(c, p)) > 1e-3)) corners.push(p); }));
 
   // the vein: a wavy sheet through the body where the amber reaches the surface, in finer crystals
   const vn = v3.norm([rng() - 0.5, 0.75 + rng() * 0.5, (rng() - 0.5) * 0.9]), vd = (rng() - 0.5) * 0.5, vp = [rng() * 6, rng() * 6];
@@ -170,7 +172,7 @@ export function cutStone(seed, { pieces = 380, size = 2.75 } = {}) {
       table.set([...f.n, f.tag < -1 && !gem ? -d : d], at + 16 + k * 4);
     });
     emitFaces(cell.faces, c, (f, nb, p0, p1, p2, h) => {
-      const crust = f.tag < -1, flags = (crust && !gem ? 1 : 0) + (crust && nb.tag >= 0 ? 2 : 0);
+      const crust = f.tag < -1, flags = (crust && !gem ? 1 : 0) + (crust && nb.tag >= 0 ? 2 : 0) + (crust ? 0 : 4); // 4: a wall between two pieces
       for (const [p, e] of [[p0, h], [p1, 0], [p2, 0]]) verts.push({ p: v3.scale(p, size), n: f.n, a: nb.n, e: e * size, i, flags });
     });
     pts.forEach((p) => { radius = Math.max(radius, v3.len(p) * size); });
@@ -187,7 +189,7 @@ export function cutStone(seed, { pieces = 380, size = 2.75 } = {}) {
     f32[k * 8 + 6] = v.i;
   });
   return {
-    seed, data, vertexCount: verts.length, table, cells: cells.length, radius,
+    seed, data, vertexCount: verts.length, table, cells: cells.length, radius, corners: corners.map((p) => v3.scale(p, size)),
     top: hi[1] * size, bottom: lo[1] * size, width: (hi[0] - lo[0]) * size,
     quarters: quarters.map((q) => ({ center: q.c, top: q.hi, bottom: q.lo })),
   };

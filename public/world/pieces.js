@@ -51,7 +51,9 @@ uniform mat4 uLightVP;
 out vec3 vW, vH, vL, vN, vA;
 out float vE;
 flat out vec4 vQ, vInfo, vTint;
+flat out float vApart;
 #endif
+float apart = 1.0; // 0 while a piece touches its neighbours: nothing can be seen of the walls between them
 
 // the stone itself: opened by P[0].x, scaled by P[0].w, divided in four by P[1].w
 Pose pieceHome(vec4 c, vec4 rv, vec4 m, float t, vec4 P[3]) {
@@ -59,6 +61,7 @@ Pose pieceHome(vec4 c, vec4 rv, vec4 m, float t, vec4 P[3]) {
   float r = length(c.xyz);
   float late = rv.x * 0.35 + 0.35 * (1.0 - sat(r / 3.6));
   float k = smoothstep(0.0, 1.0, sat(P[0].x * 1.35 - late * min(P[0].x * 2.0, 1.0)));
+  apart = smoothstep(0.0, 0.05, max(k, P[1].w));
   vec3 d = normalize(c.xyz + (rv.xyz - 0.5) * 0.5);
   vec3 p = c.xyz + d * k * P[0].y * (0.45 + 0.55 * r / 3.0) + (rv.yzx - 0.5) * k * 0.6;
   p += sin(t * vec3(0.5, 0.43, 0.37) + rv.xyz * 30.0) * 0.05 * k;
@@ -91,7 +94,11 @@ void main() {
   uint id = uint(cell) + 20011u;
   vec4 h = rnd4(id, 1u), g = rnd4(id, 5u);
   Pose o = pieceAt(uFormA, float(cell), c, rv, m, h, g, uTime, uParA);
-  if (uMorph.x > 0.0) o = blend(o, pieceAt(uFormB, float(cell), c, rv, m, h, g, uTime, uParB), h, g, uTime, 0.0);
+  if (uMorph.x > 0.0) {
+    apart = 1.0;
+    o = blend(o, pieceAt(uFormB, float(cell), c, rv, m, h, g, uTime, uParB), h, g, uTime, 0.0);
+    apart = mix(1.0, apart, smoothstep(0.9, 1.0, uMorph.x));
+  }
   vec3 w = uStone.xyz + o.p + qrot(o.q, aPos * o.s);
 #ifdef DEPTH
   gl_Position = uLightVP * vec4(w, 1.0);
@@ -103,6 +110,8 @@ void main() {
   vQ = o.q;
   vInfo = vec4(float(cell), floor(aNrm.w * 127.0 + 0.5), o.s.x, rv.w);
   vTint = vec4(o.dark, o.lit, rv.x, c.w);
+  vApart = vInfo.y > 3.5 ? apart : 1.0;
+  if (vApart <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 #endif
 }`;
 
@@ -110,6 +119,7 @@ const PIECE_FS = `
 in vec3 vW, vH, vL, vN, vA;
 in float vE;
 flat in vec4 vQ, vInfo, vTint;
+flat in float vApart;
 uniform highp sampler2D uTable;
 out vec4 o;
 
@@ -138,8 +148,8 @@ void main() {
   float scale = max(vInfo.z, 1e-3), gem = vInfo.w;
   vec3 V = normalize(vW - uCam.xyz);
   vec3 F = normalize(vN), A = normalize(vA);
-  float foot = length(fwidth(vH)), worn = min(0.045, vTint.w * 0.09), wide = max(worn, foot * 1.6);
-  float bevel = (1.0 - smoothstep(0.0, wide, vE)) * worn / wide;
+  float foot = length(fwidth(vH)), worn = min(0.045, vTint.w * 0.09), wide = max(worn, foot * 1.6), edge = max(vE, 0.0);
+  float bevel = (1.0 - smoothstep(0.0, wide, edge)) * worn / wide;
   vec3 n = normalize(mix(F, normalize(F + A), bevel * bevel));
   float sh = shadow5(vW + qrot(vQ, F) * 0.03);
   vec3 lc, core = coreAt(vW, lc);
@@ -154,7 +164,7 @@ void main() {
     vec3 N = qrot(vQ, nn);
     float rough = clamp(0.36 + 0.36 * fine.g + 0.2 * gr.b - 0.18 * bevel, 0.2, 0.9);
     vec3 alb = mix(vec3(0.016, 0.017, 0.021), vec3(0.05, 0.047, 0.046), gr.b * fine.a) * (0.75 + 0.5 * vTint.z) + 0.05 * bevel * uFill.w;
-    float joinery = mix(0.25, 1.0, smoothstep(0.0, 0.075, vE)); // a crevice sees less of the sky
+    float joinery = mix(0.25, 1.0, smoothstep(0.0, 0.075, edge)); // a crevice sees less of the sky
     vec3 R = reflect(V, N);
     float fr = fresnel(dot(-V, N), 0.05) * (1.0 - rough * 0.55);
     vec3 up = sky(normalize(N + vec3(0.0, 0.25, 0.0))) * cards(N);
@@ -166,7 +176,7 @@ void main() {
     // light finding its way out along the joints
     float vary = smoothstep(0.5, 0.74, texture(uNoise, vH * 0.17 + uCam.w * 0.004).b);
     float fine2 = 0.005 + 0.012 * vary, drawn = max(fine2, foot * 0.6);
-    float joint = surface ? exp(-vE / drawn) * fine2 / drawn + 0.04 * vary * exp(-vE / 0.13) : 0.0;
+    float joint = surface ? exp(-edge / drawn) * fine2 / drawn + 0.04 * vary * exp(-edge / 0.13) : 0.0;
     col += uCoreCol.rgb * joint * uExtra.z * (0.10 + 3.0 * vary);
   } else {
     // amber: reflect a little, refract the rest, and follow it through the piece
@@ -205,12 +215,13 @@ void main() {
     vec3 body = amber(0.5 + 1.1 * vTint.x) * (uSunCol.rgb * (0.05 + 0.5 * through) * sh + core * (0.22 + 0.3 * sat(dot(N, lc))) + sky(N) * 0.18);
     col = acc * (1.0 - fr) + body * 0.55;
     vec3 R = reflect(V, N);
-    col += env(R, 0.12) * fr * mix(0.6, 1.0, sh) + uSunCol.rgb * ggx(N, V, uSun.xyz, 0.2) * 0.35 * sh;
+    // the bevels are about a pixel wide, so their highlights are kept broad and soft: sharp ones would break into beads
+    col += env(R, mix(0.12, 1.0, sat(bevel * 1.6))) * fr * mix(0.6, 1.0, sh) + uSunCol.rgb * min(ggx(N, V, uSun.xyz, mix(0.2, 0.5, bevel)) * 0.35, 0.5) * sh;
     col += uCoreCol.rgb * bevel * bevel * (0.03 + 0.2 * uExtra.z) * amber(0.4);
   }
   float line = exp(-sq((vW.y - uExtra.w) / 0.16));
   col += uCoreCol.rgb * (vTint.y * 0.35 * (0.3 + 0.7 * sat(dot(-V, F2(F, vQ)))) + line * 2.2 * step(-900.0, uExtra.w));
-  o = vec4(min(col, vec3(48.0)), 1.0);
+  o = vec4(min(col * vApart, vec3(48.0)), 1.0);
 }`;
 
 // ---------------------------------------------------------------- the loose crystals
