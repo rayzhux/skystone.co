@@ -220,6 +220,7 @@ export function facts(k) {
   const { stage, pointer, dot, INK, $, $$ } = k;
   const el = $('.facts'), items = $$('.facts > div');
   const cells = [['DUBAI', 1.8], ['2024', 1.55], ['4', 1], ['2', 1]].map(([t, base]) => ({ word: new Word(t), base, wide: new Spring(base, 1.9, 0.6) }));
+  const tall = [0, 1, 2].map(() => new Spring(1, 1.9, 0.6)); // the rows, on an upright window
   const lid = new Line({ period: 0.4, damping: 3.2 });
   const g = () => 3000 * (k.H / 900), r = () => clamp(k.H * 0.03, 12, 28);
   let label = 60;
@@ -264,23 +265,30 @@ export function facts(k) {
           x += w + R * 3;
         });
       } else {
-        // four rows on a phone: the one being read stands tall
-        const all = y1 - y0 - label * 4;
-        let sum = 0;
-        cells.forEach((c, i) => { const to = i === live ? 2 : 1.2; if (k.snap) c.wide.set(to); else c.wide.step(dt, to); sum += c.wide.x; });
-        let y = y0;
-        cells.forEach((q, i) => {
-          const h = (q.wide.x / sum) * all * up * (1 - away), top = y;
-          q.word.rest();
-          q.word.layout(k.pad, W - k.pad, G);
-          if (h > 4) q.word.draw(stage, () => top, () => top + h, 1, INK.stone, { hair: 2 });
-          k.show(items[i], up * (1 - step(p, 0.8, 0.9)), k.pad, top + h + 8);
-          q.y = top;
+        // three rows on an upright window, the last two facts side by side: the one being read stands tall
+        const rows = [[0], [1], [2, 3]], row = Math.min(live, 2), all = y1 - y0 - label * 3;
+        const set = (c, to) => (k.snap ? c.set(to) : c.step(dt, to));
+        rows.forEach((_, j) => set(tall[j], j === row ? 1.8 : 1));
+        const sum = tall[0].x + tall[1].x + tall[2].x;
+        let y = y0, at = null;
+        rows.forEach((row, j) => {
+          const h = (tall[j].x / sum) * all * up * (1 - away), top = y, room = W - 2 * k.pad - (row.length - 1) * R * 2;
+          for (const i of row) set(cells[i].wide, row.length > 1 && live > 1 && i === live ? 1.7 : 1);
+          const share = row.reduce((n, i) => n + cells[i].wide.x, 0);
+          let x = k.pad;
+          for (const i of row) {
+            const q = cells[i], w = (q.wide.x / share) * room;
+            q.word.rest();
+            q.word.layout(x, x + w, G);
+            if (h > 4) q.word.draw(stage, () => top, () => top + h, 1, INK.stone, { hair: 2 });
+            k.show(items[i], up * (1 - step(p, 0.8, 0.9)), x, top + h + 8);
+            if (i === live) at = { x: x + w - r(), y: top + h + label * 0.44 };
+            x += w + R * 2;
+          }
           y += h + label;
         });
         dot.size.to = r();
-        const c = cells[live];
-        dot.follow(W - k.pad - r(), lerp(c.y + (c.wide.x / sum) * all * up + label * 0.42, H * 0.35, away), dt, 3, 0.62);
+        dot.follow(at.x, lerp(at.y, H * 0.35, away), dt, 3, 0.62);
       }
       k.show(el, 1);
     },

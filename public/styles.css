@@ -88,11 +88,11 @@ button, input { font: inherit; color: inherit; }
   height: var(--nav);
   padding: 0 var(--pad);
   color: var(--on);
-  font: 500 15px/1 var(--sans);
+  font: 500 clamp(15px, .3vw + 10.8px, 21px)/1 var(--sans);
   letter-spacing: -.01em;
 }
 .nav a { text-decoration: none; }
-.wordmark { display: inline-flex; align-items: baseline; margin-right: auto; padding: 12px 0; font-size: 23px; font-weight: 600; letter-spacing: -.045em; }
+.wordmark { display: inline-flex; align-items: baseline; margin-right: auto; padding: 12px 0; font-size: 1.5em; font-weight: 600; letter-spacing: -.045em; }
 .wordmark .stop { width: .36em; height: .36em; margin-left: .14em; border-radius: 50%; background: var(--stop); transition: scale .5s var(--out); }
 .wordmark:hover .stop { scale: 1.5; }
 .nav-links { display: flex; gap: clamp(16px, 2vw, 30px); }
@@ -258,7 +258,7 @@ button, input { font: inherit; color: inherit; }
 .contact-panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0 clamp(30px, 5vw, 100px); margin: clamp(26px, 3.4cqw, 60px) var(--pad) 0; font-family: var(--sans); }
 .compose { display: contents; }
 .compose label { grid-area: 1 / 1; max-width: 27em; font: 400 clamp(18px, min(1.75vw, 3vh), 34px)/1.22 var(--serif); letter-spacing: -.016em; text-wrap: pretty; }
-.contact-details { grid-area: 1 / 2; display: flex; gap: clamp(20px, 2.6vw, 48px); font-size: 15px; line-height: 1.42; letter-spacing: -.005em; }
+.contact-details { grid-area: 1 / 2; display: flex; gap: clamp(20px, 2.6vw, 48px); font-size: clamp(15px, .3vw + 10.8px, 20px); line-height: 1.42; letter-spacing: -.005em; }
 .contact-details dt { font-weight: 600; }
 .compose-row { grid-area: 2 / 1 / 3 / 3; display: flex; gap: 10px; margin-top: clamp(16px, 3.4vh, 36px); }
 .compose-row input {
@@ -307,6 +307,13 @@ button, input { font: inherit; color: inherit; }
 .footer-meta a { padding: 6px 0; color: var(--paper); text-underline-offset: .2em; }
 .again { display: none; }
 
+@media (max-width: 1080px) {
+  .contact-panel { grid-template-columns: minmax(0, 1fr); }
+  .contact-details { grid-area: 2 / 1; margin-top: 18px; }
+  .compose-row { grid-area: 3 / 1; }
+  .copy-status { grid-area: 4 / 1; }
+}
+
 @media (max-width: 760px) {
   .hero-copy { flex-direction: column; }
   .hero-sky { max-width: 20em; }
@@ -327,6 +334,11 @@ button, input { font: inherit; color: inherit; }
   .contact-details { flex-wrap: wrap; justify-content: space-between; gap: 8px 14px; margin-top: 16px; font-size: 13.5px; line-height: 1.36; }
   .footer-panel > * { margin-bottom: 12px; }
   .footer-panel > :last-child { margin-bottom: 0; }
+}
+
+@media (max-width: 380px) {
+  .btn, .btn-line { padding: 0 13px; font-size: 15px; }
+  .btn:hover { padding-inline: 13px; }
 }
 
 /* ---------------------------------------------------------------- the pages behind: privacy, and a page that is not there */
@@ -390,7 +402,7 @@ button, input { font: inherit; color: inherit; }
 
   .live .stages, .live .client-list { display: block; margin: 0; padding: 0; background: none; }
   .live .stages li::before { display: none; }
-  .live .stages .slide { width: min(25em, calc(100vw - 2 * var(--pad))); font-size: clamp(18px, min(1.75vw, 3vh), 34px); line-height: 1.28; }
+  .live .stages .slide { width: min(25em, calc(100vw - 2 * var(--pad))); font-size: clamp(18px, min(1.9vw, 3.2vh), 40px); line-height: 1.26; }
   .live .stages h3 { font-size: 1.6em; line-height: 1.02; letter-spacing: -.036em; margin-bottom: .28em; }
   .live .client-list .slide { left: var(--pad); right: var(--pad); top: auto; bottom: clamp(30px, 7vh, 84px); max-width: 21em; font-size: clamp(21px, min(3vw, 5vh), 56px); line-height: 1.12; }
 
@@ -413,11 +425,16 @@ button, input { font: inherit; color: inherit; }
   .live .missing-copy { position: relative; border-color: transparent; background: none; }
 
   @media (max-width: 700px) { .live .inner-footer .giant { font-size: calc(var(--fp) * 1cqw); } }
-  @media (max-width: 760px) {
-    .live .lede { font-size: clamp(25px, min(9.2vw, 4.6vh), 60px); line-height: 1.06; }
+  /* upright windows: phones and tablets */
+  @media (max-aspect-ratio: 86/100) {
+    .live .lede { font-size: clamp(25px, min(9.2vw, 4.6vh), 70px); line-height: 1.06; }
     .live .terms { font-size: clamp(16px, min(5.3vw, 2.62vh), 34px); }
-    .live .svc .slide { font-size: clamp(19px, min(5.6vw, 3vh), 34px); }
-    .live .client-list .slide { font-size: clamp(20px, min(6.4vw, 3.2vh), 38px); }
+    .live .facts dt { font-size: clamp(14px, 2vw, 20px); }
+    .live .svc .slide { font-size: clamp(19px, min(5.6vw, 3vh), 40px); }
+    .live .stages .slide { font-size: clamp(18px, min(4.6vw, 2.3vh), 32px); }
+    .live .client-list .slide { font-size: clamp(20px, min(6.4vw, 3.2vh), 44px); }
+  }
+  @media (max-width: 760px) {
     .live .contact-panel, .live .footer-panel { display: block; bottom: max(16px, env(safe-area-inset-bottom)); }
     .live .copy-status { position: static; margin-top: 8px; }
     .live .compose label { display: block; font-size: clamp(16px, 2.2vh, 20px); }
