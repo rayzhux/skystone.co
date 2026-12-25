@@ -94,19 +94,22 @@ void main() {
   o = vec4(c / w, 1.0);
 }`;
 
-// light shafts: a radial blur towards the sun in two passes, long steps and then the gaps between them
+// light shafts: a radial blur towards the sun in three passes, long steps and then twice the gaps between them, so that
+// even one small glint leaves a smooth beam. The steps are even in proportion, not in length: shorter near the sun
 const RAYS_FS = HEAD + `
 uniform sampler2D uTex;
 uniform vec2 uSunUv;
-uniform float uReach, uFall, uBell;   // how far, how fast it fades, how rounded the window is
+uniform float uReach;   // the last step lands at exp(-reach) of the way out
+uniform int uFill;      // a pass that closes gaps: a rounded window two and a half gaps long, which leaves no ripple
 out vec4 o;
 void main() {
-  vec2 d = (uSunUv - vUv) * uReach / 16.0, uv = vUv;
+  vec2 d = vUv - uSunUv;
   vec3 s = vec3(0.0);
-  float w = 1.0, t = 0.0;
-  for (int i = 0; i < 16; i++) {
-    float k = w * mix(1.0, sin(3.14159 * (float(i) + 0.5) / 16.0), uBell);
-    s += texture(uTex, uv).rgb * k; t += k; w *= uFall; uv += d;
+  float t = 0.0;
+  for (int i = 0; i < 12; i++) {
+    float f = exp(-uReach * float(i) / 12.0);
+    float k = uFill == 1 ? sin(3.14159 * (float(i) + 0.5) / 12.0) : f * exp(1.83 * (f - 1.0));
+    s += texture(uTex, uSunUv + d * f).rgb * k; t += k;
   }
   o = vec4(s / t, 1.0);
 }`;
@@ -231,8 +234,10 @@ export function develop(gl, P, L, scene, look, out, outW, outH, vao) {
     pass(P.streak, L.s0, { uTex: L.s1.tex, uStep: 15, uCut: 0 });
   }
   if (rays) {
-    pass(P.rays, L.rays0, { uTex: L.chain[1].tex, uSunUv: look.sunUv, uReach: 0.92, uFall: 0.9, uBell: 0 });
-    pass(P.rays, L.rays, { uTex: L.rays0.tex, uSunUv: look.sunUv, uReach: (0.92 / 16) * 2.4, uFall: 1, uBell: 1 });
+    const reach = 2.5, gap = 2.5 / 12;
+    pass(P.rays, L.rays, { uTex: L.chain[1].tex, uSunUv: look.sunUv, uReach: reach, uFill: 0 });
+    pass(P.rays, L.rays0, { uTex: L.rays.tex, uSunUv: look.sunUv, uReach: reach * gap, uFill: 1 });
+    pass(P.rays, L.rays, { uTex: L.rays0.tex, uSunUv: look.sunUv, uReach: reach * gap * gap, uFill: 1 });
   }
   gl.enable(gl.BLEND);
   gl.blendFunc(gl.ONE, gl.ONE);
