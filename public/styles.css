@@ -16,8 +16,9 @@
   --display: Marcellus, "Trajan Pro", "Optima", Georgia, serif;
   --text: Geist, "Helvetica Neue", Arial, sans-serif;
 
-  --gutter: clamp(20px, 4.2vw, 72px);
-  --bar: 64px;
+  --gutter: max(clamp(20px, 4.2vw, 72px), env(safe-area-inset-left), env(safe-area-inset-right));
+  --top: env(safe-area-inset-top, 0px);        /* a notch, where the page runs under it */
+  --bar: calc(64px + var(--top));
   --slow: cubic-bezier(.2, .7, .1, 1);
 }
 
@@ -69,7 +70,7 @@ img, svg, canvas { display: block; }
 .bar {
   position: fixed; z-index: 40; top: 0; left: 0; right: 0;
   display: flex; align-items: center; gap: clamp(14px, 2vw, 30px);
-  height: var(--bar); padding-inline: var(--gutter);
+  height: var(--bar); padding: var(--top) var(--gutter) 0;
   color: var(--light); font-size: .9375rem; line-height: 1;
   transition: color .3s, background-color .35s, box-shadow .35s;
 }
@@ -117,7 +118,7 @@ img, svg, canvas { display: block; }
   .menu-open { overflow: hidden; }
 }
 @media (max-width: 620px) {
-  :root { --bar: 58px; }
+  :root { --bar: calc(58px + var(--top)); }
   .bar { gap: 6px; font-size: .9375rem; }
   .bar-cta { display: none; }
   .menu { margin-left: 6px; }

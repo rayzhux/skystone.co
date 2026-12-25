@@ -102,7 +102,7 @@ export function bindKeepsake(art, signal) {
   $('[data-link]').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(link()); say('Link copied. Anyone who opens it sees this stone.'); } catch { say(link()); }
   }, opt);
-  own.addEventListener('click', () => { guest = null; code = ''; history.replaceState(null, '', location.pathname); scrollTo({ top: 0, behavior: ctx.still ? 'auto' : 'smooth' }); }, opt);
+  own.addEventListener('click', () => { guest = null; code = ''; try { history.replaceState(null, '', location.pathname); } catch { location.hash = ''; } scrollTo({ top: 0, behavior: ctx.still ? 'auto' : 'smooth' }); }, opt);
 
   let wait = 0;
   return {

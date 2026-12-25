@@ -190,9 +190,10 @@ async function wake() {
       z.bottom = z.last ? Math.max(z.top + z.height, view.h * 4) : z.top + z.height;
       z.on = z.top < view.h + PAD && z.bottom > -PAD;
       // where the sheet's own floor is on the screen; as it leaves it is overtaken by the next, not pushed out
+      // (the last sheet has nothing after it, so it keeps in step with its words)
       const slide = z.name === 'slab' ? 0 : 0.45;
       z.base = 1 - (z.top + z.height) / view.h;
-      if (z.top < 0 && z.height <= view.h * 1.2) z.base = 1 - (z.height + z.top * slide) / view.h;
+      if (!z.last && z.top < 0 && z.height <= view.h * 1.2) z.base = 1 - (z.height + z.top * slide) / view.h;
       if (z.on || Math.abs(z.top) < view.h * 1.6) load(z);
       if (z.on && z.scene) { z.scene.step?.(dt, z); if (z.name === 'keep') keepsake.step(dt, z); }
     }

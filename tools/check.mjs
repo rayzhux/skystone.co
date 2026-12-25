@@ -68,8 +68,7 @@ async function pieces() {
     await page.evaluate((n) => document.querySelector(`[data-show="${n}"]`).click(), name);
     await tick(page, Math.round(seconds * 24), 1 / 24);
     const p = await page.evaluate((n) => +getComputedStyle(document.querySelector(`[data-scene="${n}"]`)).getPropertyValue('--p') || 0, name);
-    // Hold shows one agate being grown rather than the whole word, so it only has to have made a start
-    ok(name === 'hold' ? p > 0.05 : p > 0.9, `"Show me" works for ${name}`, `${Math.round(p * 100)}% of the word`);
+    ok(p > 0.9, `"Show me" works for ${name}`, `${Math.round(p * 100)}% of the word`);
   }
   ok(await page.evaluate(() => document.querySelectorAll('[data-index] .is-done').length) >= 4, 'words brought out are marked in the index');
   await context.close();
@@ -107,6 +106,14 @@ async function words() {
   ok(fonts.includes('Geist') && fonts.includes('Marcellus'), 'both typefaces load', fonts.join(', '));
   const outside = await page.evaluate(() => performance.getEntriesByType('resource').map((r) => new URL(r.name).host).filter((h) => h !== location.host && !/^fonts\.(googleapis|gstatic)\.com$/.test(h) && !/cloudflareinsights/.test(h)));
   ok(!outside.length, 'nothing is loaded from anywhere the privacy page does not name', [...new Set(outside)].join(', '));
+  const off = await page.evaluate(() => {
+    const { zones, tick, ctx } = window.__art, z = zones.at(-1);
+    scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+    tick(1 / 30);
+    const r = z.art.getBoundingClientRect();
+    return Math.abs((1 - z.base - (z.frame.y0 + z.frame.y1) / 2) * ctx.view.h - (r.top + r.bottom) / 2);
+  });
+  ok(off < 2, 'at the foot of the page the visitor’s stone is still beside its words', `${off.toFixed(1)} px off`);
   await context.close();
 }
 
