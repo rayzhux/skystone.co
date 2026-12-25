@@ -33,7 +33,8 @@ A dark stone with a vein of amber crystal hangs over a sea of cloud. Scrolling r
   [FILM.md](FILM.md)).
 - The stone is whole again and climbs through four layers of cloud, one for each stage of an engagement, while the
   sky goes from ink to accent to paper.
-- It divides in four for the four kinds of client, closes, and ends in daylight over the name.
+- It divides in four for the four kinds of client, closes in front of the sun inside a ring of light, and ends in
+  daylight over the name.
 
 The sun is the dot after the name. It is the full stop of the 3D wordmark in the first and last frames, the dot of
 the small wordmark, the playhead of the bar at the foot of the window, and the disc that rises in the browser tab.
@@ -79,7 +80,7 @@ background and the browser's own interface (`theme-color`) take the colour of th
 
 Every scene is pinned to one window while the film passes behind it.
 
-1. **Before dawn** · the name, the page title, press and hold to open the stone
+1. **Before dawn** · the name, the page title, and the two things to try: press and hold, and scroll
 2. **Practice** · three scenes: the statement, how we work, four facts
 3. **Services** · a title, then one scene for each discipline
 4. **Process** · a title, then one scene for each stage, with a 3D numeral behind the stone

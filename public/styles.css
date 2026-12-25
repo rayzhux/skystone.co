@@ -156,6 +156,14 @@ main, .footer { position: relative; z-index: 1; }
 }
 .hold:hover i { box-shadow: inset 0 0 0 1px var(--fg); }
 .is-world .hold { position: absolute; left: 63vw; top: calc(var(--stone, 30svh) - 22px); }
+/* and what the scroll does: a small sun that keeps coming up */
+.cue { display: flex; align-items: center; gap: 14px; margin-left: auto; min-height: 44px; font-size: 15px; white-space: nowrap; text-shadow: 0 0 0.9em rgba(11, 12, 16, 0.75), 0 0 0.25em rgba(11, 12, 16, 0.55); }
+.cue i { position: relative; width: 34px; height: 34px; border-radius: 50%; overflow: hidden; box-shadow: inset 0 0 0 1px var(--fg-dim); }
+.cue i::after {
+  content: ''; position: absolute; inset: 12px; border-radius: 50%; background: var(--sun);
+  animation: dawn 3.2s 2.4s var(--out) infinite both;
+}
+@keyframes dawn { 0% { transform: translateY(26px); } 62%, 88% { transform: none; opacity: 1; } 100% { opacity: 0; } }
 .is-holding .hold i::after { inset: 3px; }
 .is-holding { user-select: none; -webkit-user-select: none; }
 
@@ -348,6 +356,7 @@ html:has(.legal), .legal .curtain { background: var(--paper); }
   .practice .lede, .contact .lede { margin-top: 1em; }
   .hero-foot { flex-direction: column; align-items: flex-start; gap: 18px; }
   .is-world .hold { position: static; }
+  .cue { display: none; }
   .prose { font-size: 1em; }
   .stage .side { min-height: 13.5em; }
   .facts { grid-template-columns: 1fr 1fr; justify-content: stretch; gap: 28px 24px; }

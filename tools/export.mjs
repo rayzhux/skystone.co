@@ -16,23 +16,23 @@ const CUTS = { wide: [1920, 1080], tall: [1080, 1920] };
 const which = Object.keys(CUTS).filter((k) => process.argv.includes(k));
 const OUT = path.join(ROOT, 'exports');
 
-// film time against seconds: a rest at every scene, a move of a second and a half between two
-const REST = 0.75, MOVE = 1.5, OPEN = 2.6, CLOSE = 2.6;
-const STOPS = [0, 1.02, 1.55, 2.02, 3.01, 4.02, 5.02, 6.05, 7.01, 8.01, 9.01, 10.01, 11.01, 12.01, 13.1, 14.01, 15];
+// film time against seconds: a rest at every scene, a move of a second and a half between two. A rest is never quite
+// still: the film runs on through the moments that scene holds on the page (data-from, data-to)
+const REST = 1, MOVE = 1.5, OPEN = 2.8, CLOSE = 2.8;
+const html = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
+const HELD = [...html.matchAll(/data-from="([\d.]+)" data-to="([\d.]+)" data-still="(\w[\w-]*)"/g)].filter((m) => m[3] !== 'services').map((m) => [+m[1], +m[2]]);
 const KEYS = [];
 let s = 0;
-STOPS.forEach((t, i) => {
-  const rest = i === 0 ? OPEN : i === STOPS.length - 1 ? CLOSE : REST;
-  KEYS.push([s, t], [s += rest, t]);
+HELD.forEach(([from, to], i) => {
+  KEYS.push([s, from], [s += i === 0 ? OPEN : i === HELD.length - 1 ? CLOSE : REST, to]);
   s += MOVE;
 });
 const SECONDS = KEYS.at(-1)[0];
-/** never quite still: the rests drift on at a tenth of the speed */
 function filmAt(sec) {
   let i = 0;
   while (i < KEYS.length - 2 && sec > KEYS[i + 1][0]) i++;
   const [a, x] = KEYS[i], [b, y] = KEYS[i + 1], k = Math.min(1, Math.max(0, (sec - a) / (b - a)));
-  return x + (y - x) * (k * k * (3 - 2 * k));
+  return x + (y - x) * (i % 2 ? k + 0.88 * (k * k * (3 - 2 * k) - k) : k); // it leaves a rest at the speed it had there
 }
 
 fs.mkdirSync(OUT, { recursive: true });

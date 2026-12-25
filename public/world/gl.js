@@ -168,8 +168,12 @@ export function createTarget(gl, width, height, { colors = [hdrFormat(gl)], dept
   };
 }
 
-/** A multisampled colour and depth target; resolve() blits it into a normal one. */
+/** A multisampled colour and depth target; resolve() blits it into a normal one. Takes as many samples as both formats allow. */
 export function createMultisample(gl, width, height, samples, internal) {
+  for (const fmt of [internal, gl.DEPTH_COMPONENT24]) {
+    const most = gl.getInternalformatParameter(gl.RENDERBUFFER, fmt, gl.SAMPLES); // largest first
+    if (most) samples = Math.min(samples, most[0] || 0);
+  }
   const fb = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
   const rb = [[internal, gl.COLOR_ATTACHMENT0], [gl.DEPTH_COMPONENT24, gl.DEPTH_ATTACHMENT]].map(([fmt, at]) => {

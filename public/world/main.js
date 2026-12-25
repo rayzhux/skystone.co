@@ -19,6 +19,7 @@ const canvas = $('.world-canvas'), curtain = $('.curtain'), words = [$('main'), 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 const STACKED = matchMedia('(max-aspect-ratio: 19/20), (max-width: 760px) and (min-height: 481px)'); // words under the subject, as in styles.css
 const held = query.has('t') ? +query.get('t') : null;
+const plain = !root.classList.contains('js'); // the page decided this browser is too old for either: words only
 const timeline = createTimeline();
 let stone = stoneFrom(location.hash) || stoneNow();
 const address = (hash) => { try { history.replaceState(null, '', hash || location.pathname + location.search); } catch { /* a sandboxed frame keeps its own */ } };
@@ -40,7 +41,7 @@ function wearTheSky(t, sky) {
   if (step === iconKey || !icon) return;
   iconKey = step;
   const k = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), g = k.getContext('2d'), up = step / 20;
-  g.beginPath(); g.roundRect(0, 0, 64, 64, 14); g.clip();
+  g.beginPath(); if (g.roundRect) g.roundRect(0, 0, 64, 64, 14); else g.rect(0, 0, 64, 64); g.clip();
   g.fillStyle = `rgb(${c})`; g.fillRect(0, 0, 64, 64);
   g.fillStyle = '#F2A65E'; g.beginPath(); g.arc(32, lerp(50, 25, up), lerp(9, 13, up), 0, 7); g.fill();
   g.fillStyle = `rgb(${c})`; g.fillRect(0, 48, 64, 16);
@@ -138,7 +139,7 @@ const travel = {
 }, { passive: true }));
 document.addEventListener('click', (e) => {
   const a = e.target.closest?.('a[href^="#"]');
-  if (!a || e.metaKey || e.ctrlKey) return;
+  if (!a || e.metaKey || e.ctrlKey || plain) return;
   const id = a.getAttribute('href').slice(1), el = document.getElementById(id), rest = el && timeline.restOf(el);
   if (!rest) return;
   e.preventDefault();
@@ -149,7 +150,7 @@ document.addEventListener('click', (e) => {
 });
 // reaching something with the keyboard brings its scene to rest
 document.addEventListener('focusin', (e) => {
-  if (!e.target.matches?.(':focus-visible') || !e.target.closest('.pin')) return;
+  if (plain || !e.target.matches?.(':focus-visible') || !e.target.closest('.pin')) return;
   const r = timeline.restOf(e.target);
   if (r && (scrollY < r.scene.a - 2 || scrollY > r.scene.b + 2)) scrollTo(0, r.y);
 });
@@ -275,7 +276,8 @@ async function goLive() {
     if (hold.on) follow(e); else if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 9) release(); // a drag, or a text selection
   }, { passive: true });
   ['pointerup', 'pointercancel', 'blur'].forEach((n) => addEventListener(n, release));
-  const holdBtn = $('[data-hold]');
+  const holdBtn = $('[data-hold]'), cue = $('[data-cue]');
+  if (cue) cue.hidden = false;
   if (holdBtn) {
     holdBtn.hidden = false;
     holdBtn.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); begin(); } });
@@ -386,7 +388,12 @@ async function goLive() {
     if (ms > 160 || document.hidden) return;
     mean = mean ? lerp(mean, ms, 0.05) : ms;
     if (clock < settle) return;
-    if (mean > 23 && world.scale > 0.5) { world.scale *= 0.86; drops++; } else if (mean > 60 && !anyGpu) {
+    if (mean > 23 && world.scale > 0.5) {
+      // a screen or a battery that asks for thirty a second is no reason to draw fewer pixels: time the picture itself
+      if (!anyGpu && time() < 14) { mean = 0; settle = clock + 6; return; }
+      world.scale *= 0.86;
+      drops++;
+    } else if (mean > 60 && !anyGpu) {
       if (++strikes === 4) { failed = true; showStills(); return; } // as small as it gets, and still a slideshow
     } else if (mean < 17.4 && world.scale < 1 && drops < 3 && clock > settle + 8) world.scale /= 0.86; else return;
     fit(true);
@@ -456,13 +463,16 @@ function early() {
   curtain.style.background = s.day ? 'var(--paper)' : '';
   timeline.present(scrollY);
 }
-try { history.scrollRestoration = 'manual'; } catch { /* sandboxed */ }
-const still = held === null && (reduce.matches || navigator.connection?.saveData);
-root.classList.toggle('is-world', !still);
-root.classList.toggle('is-stills', Boolean(still));
-timeline.measure();
-place();
-early();
-addEventListener('scroll', early, { passive: true });
-if (still) showStills();
-else goLive().catch((e) => { console.warn('The live world is not available here:', e.message); showStills(); });
+function start() {
+  try { history.scrollRestoration = 'manual'; } catch { /* sandboxed */ }
+  const still = held === null && (reduce.matches || navigator.connection?.saveData);
+  root.classList.toggle('is-world', !still);
+  root.classList.toggle('is-stills', Boolean(still));
+  timeline.measure();
+  place();
+  early();
+  addEventListener('scroll', early, { passive: true });
+  if (still) showStills();
+  else goLive().catch((e) => { console.warn('The live world is not available here:', e.message); showStills(); });
+}
+if (!plain) start();

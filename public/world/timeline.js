@@ -3,7 +3,7 @@
 // moving. The words of a scene arrive and leave with the same scroll, so nothing here has a clock of its own.
 import { clamp, lerp, sstep } from './math.js';
 
-const PARTS = '.hero-place, .hero-title, .hold, .display, .lede, .prose > p, .fact, .caption > *, .stage .side > *, .client-list > li, .contact-actions, .contact-details > div, .footer-foot > *';
+const PARTS = '.hero-place, .hero-title, .hold, .cue, .display, .lede, .prose > p, .fact, .caption > *, .stage .side > *, .client-list > li, .contact-actions, .contact-details > div, .footer-foot > *';
 
 export function createTimeline() {
   const scenes = [...document.querySelectorAll('.scene')].map((el) => ({

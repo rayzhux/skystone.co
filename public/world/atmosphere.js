@@ -40,6 +40,13 @@ void main() {
       c += vec3(0.86, 0.9, 1.0) * m * uZenith.w * smoothstep(0.03, 0.4, d.y);
     }
   }
+  // by day the crystals in the air do what ice does: they bend the light into a ring, warm along its inner edge
+  if (uSunCol.w > 0.0) {
+    float x = ang - uDiscCol.w, edge = 0.006 + 1.2 * uRes.w * uDisc, k = uSunCol.w * smoothstep(0.0, 0.16, d.y);
+    c *= 1.0 - 0.08 * k * (1.0 - smoothstep(-0.03, 0.0, x)) * smoothstep(0.2, 1.0, ang / uDiscCol.w);
+    c *= mix(vec3(1.0), vec3(1.0, 0.92, 0.77), sat(k) * exp(-sq(x / (0.008 + edge))));
+    c += k * uSunCol.rgb * smoothstep(-edge, edge, x) * (0.30 * exp(-x * 45.0) + 0.09 * exp(-x * 12.0));
+  }
   // the sun: a clean disc, a touch darker at the limb
   float px = 1.2 * uRes.w * uDisc, r = uSun.w;
   float disc = 1.0 - smoothstep(r - px, r + px, ang);
@@ -198,8 +205,9 @@ void main() {
   float dist = z >= 0.999999 ? 900.0 : length(q.xyz / q.w - uCam.xyz);
   vec2 lo = vec2(textureSize(uAir, 0)), p = vUv * lo - 0.5, f = fract(p);
   ivec2 b = ivec2(floor(p)), hi = ivec2(lo) - 1;
-  vec4 s = vec4(0.0);
+  // something thinner than one of those four and nothing else near its depth: it stands in clear air
   float w = 1e-5;
+  vec4 s = vec4(0.0, 0.0, 0.0, w);
   for (int i = 0; i < 4; i++) {
     ivec2 k = ivec2(i & 1, i >> 1), at = clamp(b + k, ivec2(0), hi);
     float bw = (k.x == 1 ? f.x : 1.0 - f.x) * (k.y == 1 ? f.y : 1.0 - f.y);
@@ -209,7 +217,8 @@ void main() {
   }
   s /= w;
   // depth rides along in alpha for the lens; where there is only sky, so does how much of it the clouds let through
-  o = vec4(c * s.a + s.rgb, dist > 899.0 ? 400.0 + 500.0 * s.a : dist);
+  // (and nothing that is not a number goes any further: the bloom would spread it over the whole frame)
+  o = vec4(clamp(c * s.a + s.rgb, 0.0, 500.0), dist > 899.0 ? 400.0 + 500.0 * clamp(s.a, 0.0, 1.0) : dist);
 }`;
 
 export function startAtmosphere(gl, { deckSteps = 44, hazeSteps = 18 } = {}) {

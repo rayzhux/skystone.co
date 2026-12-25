@@ -18,9 +18,9 @@ Film time is the scroll position. It runs from 0, the last minute before dawn, t
 | 7 | Strategic Insights | A sea of crystal settles until one line of light runs through it. |
 | 8 | Process | The stone takes the crystals with it and starts to climb. |
 | 9–12 | Four stages | A cloud deck between each stage and the next. The sky goes from ink to accent to paper. |
-| 13 | Clients | The stone divides in four. |
-| 14 | Contact | It closes. |
-| 15 | Footer | The name in ink, and the sun as its full stop, in the exact accent colour. |
+| 13 | Clients | High over the last deck, in full day, the stone divides in four. |
+| 14 | Contact | It closes in front of the sun. The light comes through the vein, and the crystals in the air draw a ring round both. |
+| 15 | Footer | The name in ink rises out of the clouds, and the sun comes down to be its full stop, in the exact accent colour. |
 
 ## How it works
 
@@ -62,7 +62,8 @@ under a discipline's name. In return `heroSpot` and `titleSpot` tell the page wh
 ### Colour
 
 The print's tone curve is a plain exponential, so it can be inverted: `print('#F2A65E')` in `director.js` is the scene
-value that comes out as exactly that colour. The last frame uses it for the paper sky and the accent sun.
+value that comes out as exactly that colour. The accent sky, the skies of the day and the sun of the last frame are set
+with it. By day the light is warm paper and the shade a very light ink, so white clouds keep their depth.
 
 ## Changing the film
 
@@ -91,14 +92,16 @@ Query parameters, for looking at one thing at a time:
   still picture per scene, from `public/stills/`, cross-faded as the page scrolls. Three shapes are kept so that no
   window has to crop a composition: `wide` (16:10), `mid` (4:5) and `tall` (phones). The first and last scenes, which
   carry the name, have two more: `pano` and `full`.
-- **No JavaScript, or a script that does not arrive**: plain text over a sky that goes from ink to paper.
+- **No JavaScript, a script that does not arrive, or a browser from before 2022**: plain text over a sky that goes from
+  ink to paper.
 - **Print**: black on white.
 
 ## Performance
 
 Detail comes in three tiers, chosen from the kind of pointer, the number of cores and the memory. On top of that the
 page measures itself: it times a frame before the curtain opens, lowers its resolution when frames run long (down to
-half), raises it again when there is room, and hands over to the stills if even that is not enough. Haze and cloud are
+half), raises it again when there is room, and hands over to the stills if even that is not enough. A screen that only
+asks for thirty frames a second is told apart from a slow machine by timing the picture itself. Haze and cloud are
 marched at a quarter of the resolution and laid back along the edges of the picture.
 
 `npm run perf` prints milliseconds per frame for each scene. Run it on a machine with a GPU.

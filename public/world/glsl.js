@@ -13,7 +13,7 @@ layout(std140) uniform Frame {
   vec4 uRes;       // width, height, 1/width, 1/height
   vec4 uLens;      // focus distance, aperture, near, far
   vec4 uSun;       // direction, disc radius (radians)
-  vec4 uSunCol;    // key light
+  vec4 uSunCol;    // key light, how clearly ice in the air draws a ring round the sun
   vec4 uZenith;    // colour, stars
   vec4 uMid;       // colour, band falloff
   vec4 uHorizon;   // colour, halo exponent
@@ -30,7 +30,7 @@ layout(std140) uniform Frame {
   vec4 uPtr;       // pointer ray, push
   vec4 uStone;     // where the stone is, shadow box half-size
   vec4 uExtra;     // wind x, wind z, seam glow, scan height
-  vec4 uDiscCol;   // the sun's face
+  vec4 uDiscCol;   // the sun's face, radius of that ring (radians)
 };`;
 
 export const COMMON = `
@@ -288,8 +288,8 @@ Pose fHalo(vec4 h, vec4 g, float t, vec4 P[3]) {
   d.xz = mat2(cos(a), sin(a), -sin(a), cos(a)) * d.xz;
   o.p = d * r + vec3(0.0, sin(t * 0.4 + h.w * 30.0) * 0.08, 0.0);
   o.q = qaxis(rdir(g), g.z * TAU + t * (0.1 + 0.3 * g.w));
-  o.s = vec3(0.5, 1.0, 0.5) * (0.015 + 0.12 * pow(g.y, 5.0)) * step(h.w, P[0].w);
-  o.dark = fract(g.w * 3.7) * 0.4; o.lit = 0.05;
+  o.s = vec3(0.5, 1.0, 0.5) * (0.03 + 0.11 * pow(g.y, 4.0)) * step(h.w, P[0].w);
+  o.dark = fract(g.w * 3.7) * 0.2; o.lit = 0.05;
   return o;
 }
 

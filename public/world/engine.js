@@ -49,7 +49,7 @@ export async function createWorld(canvas, { tier = detectTier(), seed = 1, fixed
     left = left.filter((n) => !jobs[n].done);
     onProgress(0.14 + 0.62 * (1 - left.length / names.length));
     if (left.length) await new Promise((r) => setTimeout(r, 12));
-    if (performance.now() - began > 30000) break;
+    if (!software && performance.now() - began > 25000) throw new Error('the driver is still compiling');
   }
   for (const n of names) if (n !== 'noise') { P[n] = jobs[n].finish(); await nextFrame(); }
   onProgress(0.82);
@@ -75,8 +75,7 @@ export async function createWorld(canvas, { tier = detectTier(), seed = 1, fixed
   let W = 1, H = 1, scale = 1, T = null;
   function build(w, h) {
     if (T) { T.ms.dispose(); T.solid.dispose(); T.scene.dispose(); T.air.dispose(); T.lens.dispose(); }
-    const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
-    const ms = createMultisample(gl, w, h, samples, hdrFormat(gl).internal);
+    const ms = createMultisample(gl, w, h, 4, hdrFormat(gl).internal);
     T = {
       ms, solid: createTarget(gl, w, h, { depth: true, filter: gl.NEAREST }), scene: createTarget(gl, w, h),
       air: createAir(gl, w, h, Q.airDiv), lens: createLens(gl, w, h),
@@ -135,8 +134,8 @@ export async function createWorld(canvas, { tier = detectTier(), seed = 1, fixed
     put('res', W, H, 1 / W, 1 / H);
     put('lens', s.look.focus, s.look.aperture * (H / 1080), NEAR, FAR);
     put('sun', s.sun.dir, s.sun.radius);
-    put('sunCol', s.sun.col, 0);
-    put('disc', s.sun.disc, 1);
+    put('sunCol', s.sun.col, s.sun.ring || 0);
+    put('disc', s.sun.disc, s.sun.ringAt || 0.38);
     put('zenith', s.sky.zenith, s.sky.stars);
     put('mid', s.sky.mid, s.sky.band);
     put('horizon', s.sky.horizon, s.sky.halo);

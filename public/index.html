@@ -45,7 +45,7 @@
   <link rel="modulepreload" href="/world/post.js" />
   <link rel="modulepreload" href="/world/type.js" />
   <link rel="modulepreload" href="/world/glyphs.js" />
-  <script>if ('noModule' in HTMLScriptElement.prototype) document.documentElement.classList.add('js', 'is-world');</script>
+  <script>if ('noModule' in HTMLScriptElement.prototype && CSS.supports('height', '1svh')) document.documentElement.classList.add('js', 'is-world');</script>
 
   <script type="application/ld+json">
   {
@@ -110,6 +110,7 @@
       <div class="hero-foot">
         <h1 id="hero-title" class="hero-title">Investment advisory and management consulting — <em>from the first question to delivery.</em></h1>
         <button class="hold" type="button" data-hold hidden><i aria-hidden="true"></i>Press and hold to open the stone</button>
+        <p class="cue" aria-hidden="true" data-cue hidden>Scroll to raise the sun<i></i></p>
       </div>
     </div>
   </section>
@@ -298,7 +299,7 @@
 </div>
 
 <p class="sr-only" id="world-description">
-  Behind the page plays one continuous shot, moved by the scroll. Before dawn a dark stone with a vein of amber crystal hangs over a sea of cloud. It crosses the sun, opens and breaks into thousands of crystals, which take one form for each discipline: a spiral whose turns grow taller, for Investment Advisory; a tangle combed into parallel currents, for Management Consulting; seven orbits that fall into one plane, for Programme Management; a lattice that locks together as a scan passes, for Implementation and Oversight; and a sea of crystal that settles until one line runs through it, for Strategic Insights. The stone is whole again and climbs through four layers of cloud while the sky turns from ink to amber to paper. It divides in four, closes, and hangs in full daylight above the word Skystone.
+  Behind the page plays one continuous shot, moved by the scroll. Before dawn a dark stone with a vein of amber crystal hangs over a sea of cloud. It crosses the sun, opens and breaks into thousands of crystals, which take one form for each discipline: a spiral whose turns grow taller, for Investment Advisory; a tangle combed into parallel currents, for Management Consulting; seven orbits that fall into one plane, for Programme Management; a lattice that locks together as a scan passes, for Implementation and Oversight; and a sea of crystal that settles until one line runs through it, for Strategic Insights. The stone is whole again and climbs through four layers of cloud while the sky turns from ink to amber to paper. It divides in four, closes in front of the sun with a ring of light round it, and hangs in full daylight above the word Skystone.
 </p>
 
 <script type="module" src="/world/main.js" onerror="document.documentElement.classList.remove('js', 'is-world')"></script>

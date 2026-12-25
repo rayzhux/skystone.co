@@ -19,7 +19,7 @@ const float IOR = 1.52;
 vec3 amber(float len) { return exp(-len * vec3(0.15, 1.0, 2.2)); }
 float fresnel(float c, float f0) { return f0 + (1.0 - f0) * pow(1.0 - sat(c), 5.0); }
 float ggx(vec3 N, vec3 V, vec3 L, float rough) {
-  vec3 H = normalize(L - V);
+  vec3 H = normalize(L - V + 1e-5);
   float a = rough * rough, a2 = a * a, nh = sat(dot(N, H)), nl = sat(dot(N, L)), nv = sat(dot(N, -V)) + 1e-3;
   float d = a2 / (PI * sq(nh * nh * (a2 - 1.0) + 1.0));
   float k = a * 0.5;
@@ -309,6 +309,8 @@ void main() {
   vec3 col = acc * (1.0 - fr) * mix(0.55, 1.0, sh);
   col += tint * (uSunCol.rgb * (0.012 + 0.34 * through) * sh + core * (0.05 + 0.24 * sat(dot(N, lc))) + sky(N) * 0.22 + uFill.rgb * 0.1) * (1.0 - 0.7 * vTint.x);
   col += env(reflect(V, N), 0.1) * fr * mix(0.5, 1.0, sh) + uSunCol.rgb * ggx(N, V, uSun.xyz, 0.18) * 0.4 * sh;
+  // a splinter is too thin to look dark by day: the light comes straight through
+  col += tint * white() * 0.9 * smoothstep(0.16, 0.05, size);
   float lamp = clamp(0.11 / max(S.x, S.z), 0.12, 1.0);
   col += uCoreCol.rgb * vTint.y * lamp * (0.15 + 0.85 * sq(sat(dot(-V, qrot(vQ, F)))) + bevel * 1.2);
   o = vec4(min(col, vec3(48.0)), 1.0);
