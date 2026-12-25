@@ -215,14 +215,15 @@ export function terms(k) {
   };
 }
 
-// ---------------------------------------------------------------- four facts, four elastic columns
+// ---------------------------------------------------------------- four facts, four elastic columns: the one that has the dot turns to stone, the rest are drawn in sky
 export function facts(k) {
   const { stage, pointer, dot, INK, $, $$ } = k;
   const el = $('.facts'), items = $$('.facts > div');
-  const cells = [['DUBAI', 1.8], ['2024', 1.55], ['4', 1], ['2', 1]].map(([t, base]) => ({ word: new Word(t), base, wide: new Spring(base, 1.9, 0.6) }));
+  const cells = [['DUBAI', 1.8], ['2024', 1.55], ['4', 1], ['2', 1]].map(([t, base]) => ({ word: new Word(t), base, wide: new Spring(base, 1.9, 0.6), heavy: new Spring(1, 2.2, 0.8) }));
   const tall = [0, 1, 2].map(() => new Spring(1, 1.9, 0.6)); // the rows, on an upright window
   const lid = new Line({ period: 0.4, damping: 3.2 });
-  const g = () => 3000 * (k.H / 900), r = () => clamp(k.H * 0.03, 12, 28);
+  const g = () => 3000 * (k.H / 900), r = () => clamp(k.H * 0.03, 12, 28), hair = () => clamp(Math.min(k.W, k.H * 1.4) * 0.0026, 1.8, 4.5);
+  const set = (spring, to, dt) => (k.snap ? spring.set(to) : spring.step(dt, to));
   let label = 60;
 
   return {
@@ -244,7 +245,11 @@ export function facts(k) {
         const near = pointer.active && pointer.y > N && pointer.y < H;
         if (near) cells.forEach((c, i) => { if (pointer.x >= (c.x0 ?? 0) - R && pointer.x < (c.x1 ?? 0) + R) pick = i; });
         let sum = 0;
-        cells.forEach((c, i) => { const to = c.base * (i === pick ? 1.9 : 1); if (k.snap) c.wide.set(to); else c.wide.step(dt, to); sum += c.wide.x; });
+        cells.forEach((c, i) => {
+          set(c.wide, c.base * (i === pick ? 1.9 : 1), dt);
+          set(c.heavy, i === pick || away > 0 ? 1 : 0, dt);
+          sum += c.wide.x;
+        });
         const room = W - 2 * k.pad - 3 * (R * 3);
         let x = k.pad;
         if (away < 0.5) { const s = pluck(lid, pointer, { max: H * 0.07, now }); if (s) k.sound?.pluck(5, s / (H * 0.07), pointer.x / W); }
@@ -260,27 +265,29 @@ export function facts(k) {
           if (near && i === pick) q.word.lean(pointer.x, 0.5, w * 0.4); else q.word.rest();
           q.word.step(dt);
           q.word.layout(x, x + w, Math.min(G, w * 0.03));
-          if (floor - roof > 4) q.word.draw(stage, lid.at, () => floor, 1, INK.stone, { hair: 2 });
+          if (floor - roof > 4) q.word.draw(stage, lid.at, () => floor, clamp(q.heavy.x), INK.stone, { hair: hair() });
           k.show(items[i], up * (1 - step(p, 0.8, 0.9)), x, low + clamp(H * 0.02, 10, 20));
           x += w + R * 3;
         });
       } else {
         // three rows on an upright window, the last two facts side by side: the one being read stands tall
         const rows = [[0], [1], [2, 3]], row = Math.min(live, 2), all = y1 - y0 - label * 3;
-        const set = (c, to) => (k.snap ? c.set(to) : c.step(dt, to));
-        rows.forEach((_, j) => set(tall[j], j === row ? 1.8 : 1));
+        rows.forEach((_, j) => set(tall[j], j === row ? 1.8 : 1, dt));
         const sum = tall[0].x + tall[1].x + tall[2].x;
         let y = y0, at = null;
         rows.forEach((row, j) => {
           const h = (tall[j].x / sum) * all * up * (1 - away), top = y, room = W - 2 * k.pad - (row.length - 1) * R * 2;
-          for (const i of row) set(cells[i].wide, row.length > 1 && live > 1 && i === live ? 1.7 : 1);
+          for (const i of row) {
+            set(cells[i].wide, row.length > 1 && live > 1 && i === live ? 1.7 : 1, dt);
+            set(cells[i].heavy, i === live || away > 0 ? 1 : 0, dt);
+          }
           const share = row.reduce((n, i) => n + cells[i].wide.x, 0);
           let x = k.pad;
           for (const i of row) {
             const q = cells[i], w = (q.wide.x / share) * room;
             q.word.rest();
             q.word.layout(x, x + w, G);
-            if (h > 4) q.word.draw(stage, () => top, () => top + h, 1, INK.stone, { hair: 2 });
+            if (h > 4) q.word.draw(stage, () => top, () => top + h, clamp(q.heavy.x), INK.stone, { hair: hair() });
             k.show(items[i], up * (1 - step(p, 0.8, 0.9)), x, top + h + 8);
             if (i === live) at = { x: x + w - r(), y: top + h + label * 0.44 };
             x += w + R * 2;
