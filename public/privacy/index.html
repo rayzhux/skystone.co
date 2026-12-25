@@ -2,35 +2,51 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <title>Privacy Policy — Skystone Partners</title>
   <meta name="description" content="Skystone Partners privacy policy — how we handle visitor data on skystone.co." />
-  <meta name="theme-color" content="#0B0C10" />
+  <meta name="theme-color" content="#A9D6FF" />
   <meta name="robots" content="noindex" />
 
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="../apple-touch-icon.png" />
 
+  <script>
+    (function (d) {
+      d.classList.add('js');
+      try {
+        // reached through a transition: stay covered until site.js opens the page
+        var way = JSON.parse(sessionStorage.getItem('skystone-way'));
+        if (way && Date.now() - way.at < 8000) {
+          d.style.setProperty('--way', way.color);
+          d.classList.add('arriving');
+          setTimeout(function () { d.classList.remove('arriving'); }, 5000);
+        }
+      } catch (e) { /* no storage: the page simply appears */ }
+    })(document.documentElement);
+  </script>
+  <link rel="preload" href="../type/skystone-elastic.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/styles.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400..600&family=Newsreader:opsz,wght@6..72,300..600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
 </head>
-<body>
+<body class="inner">
 
-<header class="privacy-top">
-  <a href="/" class="wordmark" aria-label="Skystone Partners, home">
-    <span class="wordmark-name">Skystone</span><span class="wordmark-sun" aria-hidden="true"></span>
-  </a>
-  <a class="privacy-back" href="/">← Back to skystone.co</a>
+<canvas class="stage" aria-hidden="true"></canvas>
+
+<header class="nav" data-nav>
+  <a href="../" class="wordmark" aria-label="Skystone Partners, home">Skystone<span class="stop" aria-hidden="true"></span></a>
+  <a class="nav-back" href="../">Back to skystone.co</a>
 </header>
 
-<main class="privacy">
-  <p class="kicker kicker-dark">Legal</p>
-  <h1 class="display">Privacy <em>policy</em></h1>
-  <p class="privacy-updated">Last updated: April 2026</p>
+<main>
+  <div class="scene banner">
+    <h1 class="giant" data-fit="22 40" style="--fs:22;--fp:40"><span class="r" style="--w:183.9;--p:97.8">Privacy</span> <span class="r" style="--w:207;--p:110.2">policy<span class="stop">.</span></span></h1>
+  </div>
+  <p class="updated">Last updated: April 2026</p>
 
-  <div class="privacy-body">
+  <div class="prose">
     <section>
       <h2>Who we are</h2>
       <p>Skystone Partners ("Skystone," "we," "us") operates the website <strong>skystone.co</strong> from Dubai, United Arab Emirates.</p>
@@ -64,10 +80,12 @@
   </div>
 </main>
 
-<footer class="privacy-footer">
-  <a href="/">← Back to skystone.co</a>
-  <span>© 2024–2026 Skystone Partners</span>
+<footer class="scene inner-footer">
+  <a class="giant" href="../" aria-label="Back to skystone.co" data-fit="30 52" style="--fs:30;--fp:52"><span class="r" style="--w:101.7;--p:55.6"><span class="thin">Sky</span>stone<span class="stop">.</span></span></a>
+  <p><a href="../">Back to skystone.co</a> <span>© 2024–2026 Skystone Partners</span></p>
 </footer>
 
+<script type="module" src="../type/inner.js"></script>
+<script type="module" src="../site.js"></script>
 </body>
 </html>

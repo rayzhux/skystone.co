@@ -329,6 +329,38 @@ button, input { font: inherit; color: inherit; }
   .footer-panel > :last-child { margin-bottom: 0; }
 }
 
+/* ---------------------------------------------------------------- the pages behind: privacy, and a page that is not there */
+.nav-back { padding: 14px 0; text-decoration: underline !important; text-decoration-thickness: 2px !important; text-underline-offset: .3em; }
+.inner { background: var(--paper); }
+.banner { padding: var(--nav) 0 1.25cqw; background: var(--sky); }
+.updated { margin: clamp(30px, 5vw, 80px) var(--pad) 0; font: 500 15px/1.4 var(--sans); }
+.prose { margin: clamp(26px, 4vw, 64px) var(--pad) clamp(70px, 9vw, 150px); font-size: clamp(19px, 1.75vw, 29px); line-height: 1.38; letter-spacing: -.012em; }
+.prose section { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 14px clamp(24px, 4vw, 70px); padding: clamp(20px, 2.2vw, 36px) 0 clamp(34px, 4vw, 66px); border-top: 2px solid; }
+.prose h2 { grid-row: 1 / span 6; font: 900 clamp(34px, 4.3vw, 78px)/.8 var(--elastic); font-variation-settings: 'wght' 900, 'wdth' 84; text-wrap: balance; }
+.prose p { grid-column: 2; max-width: 34em; text-wrap: pretty; }
+.prose strong { font-weight: 600; }
+.prose a { text-underline-offset: .16em; text-decoration-thickness: 2px; }
+.inner-footer { padding: 1.25cqw 0 max(24px, env(safe-area-inset-bottom)); background: var(--stone); color: var(--paper); }
+.inner-footer .giant { display: block; text-decoration: none; }
+.inner-footer p { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 30px; margin: clamp(20px, 2.4vw, 40px) var(--pad) 0; font: 400 15px/1.4 var(--sans); }
+.inner-footer p a { padding: 6px 0; text-underline-offset: .2em; }
+.inner-footer p span { padding: 6px 0; color: rgb(255 255 255 / .74); }
+
+.missing { background: var(--sand); }
+.missing main { display: flex; flex-direction: column; justify-content: flex-end; min-height: 100vh; min-height: 100svh; padding-top: var(--nav); background: var(--sky); }
+.four { display: flex; align-items: flex-end; justify-content: space-between; margin: auto 1.25cqw 0; font: 900 min(56cqw, 84svh)/.7 var(--elastic); font-variation-settings: 'wght' 900, 'wdth' 130; }
+.four i { width: min(27cqw, 44svh); aspect-ratio: 1; border-radius: 50%; background: var(--sun); }
+.missing-copy { padding: clamp(22px, 4.4vh, 48px) var(--pad) max(clamp(24px, 5vh, 54px), env(safe-area-inset-bottom)); border-top: 2px solid; background: var(--sand); font-size: clamp(18px, 1.7vw, 27px); line-height: 1.3; letter-spacing: -.014em; }
+.missing-copy h1 { margin-bottom: .16em; font-weight: 400; font-size: clamp(34px, 5vw, 88px); line-height: 1; letter-spacing: -.036em; }
+.missing-copy .btn { margin-top: clamp(16px, 2.6vh, 28px); }
+
+@media (max-width: 760px) {
+  .prose section { display: block; }
+  .prose h2 { margin-bottom: 16px; }
+  .prose p + p { margin-top: 14px; }
+  .missing-copy .btn { flex: none; }
+}
+
 /* ---------------------------------------------------------------- the live edition */
 @media screen {
   .live body { background: var(--sky); }
@@ -369,6 +401,18 @@ button, input { font: inherit; color: inherit; }
   /* the last full stop is also the way back to the first question */
   .live .again { display: block; width: 88px; height: 88px; margin: -44px 0 0 -44px; border-radius: 50%; }
 
+  .live .inner { background: var(--paper); }
+  .live .banner { height: clamp(300px, 66vh, 700px); min-height: 0; }
+  .live .banner ~ * { position: relative; }
+  .live body.inner .stage { z-index: 5; height: clamp(360px, calc(66vh + 60px), 760px); }
+  .live .inner-footer { min-height: 0; padding: 1.25vw 0 max(24px, env(safe-area-inset-bottom)); background: var(--stone); color: var(--paper); container-type: inline-size; }
+  .live .inner-footer .giant { position: static; width: auto; height: auto; padding: 0 1.25cqw; clip-path: none; font-size: calc(var(--fs) * 1cqw); }
+  .live body.missing .stage { z-index: 0; height: 100vh; height: 100lvh; }
+  .live .missing main { display: flex; min-height: 100svh; padding-top: var(--nav); background: none; }
+  .live .four { visibility: hidden; }
+  .live .missing-copy { position: relative; border-color: transparent; background: none; }
+
+  @media (max-width: 700px) { .live .inner-footer .giant { font-size: calc(var(--fp) * 1cqw); } }
   @media (max-width: 760px) {
     .live .lede { font-size: clamp(25px, min(9.2vw, 4.6vh), 60px); line-height: 1.06; }
     .live .terms { font-size: clamp(16px, min(5.3vw, 2.62vh), 34px); }

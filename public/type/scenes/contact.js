@@ -20,16 +20,18 @@ export function contact(k) {
   const place = { top: 0, row: 0, rowEnd: 0 };
   let last = '';
 
+  // the panel stands on the bottom of the window and changes height with what it says, so this is asked every frame
+  function measure() {
+    place.top = Math.min(label.offsetTop, details.offsetTop) + panel.offsetTop;
+    place.row = row.offsetTop + panel.offsetTop;
+    place.rowEnd = place.row + input.offsetHeight;
+  }
+
   return {
     ownDot: true,
     rest: (ARRIVE + 0.08) / CONTACT,
 
-    size() {
-      place.top = Math.min(label.offsetTop, details.offsetTop) + panel.offsetTop;
-      place.row = row.offsetTop + panel.offsetTop;
-      place.rowEnd = place.row + input.offsetHeight;
-      setter.key = '';
-    },
+    size() { setter.key = ''; },
 
     enter(dir) { if (dir > 0) { setter.set([]); setter.cells = []; stop.size.set(0); } },
 
@@ -41,6 +43,7 @@ export function contact(k) {
       k.ink(INK.stone);
       k.stop = INK.paper;
 
+      measure();
       const here = t > ARRIVE * 0.3 && t < CONTACT - GO * 0.72;
       const words = setText(input.value).trim(), writing = here && (words !== '' || document.activeElement === input);
       // a phone's keyboard covers half the window: what is left of it is the stage

@@ -20,7 +20,7 @@ export function hero(k) {
   const split = new Spring(0.43, 1.5, 0.5), up = new Spring(0, 1.55, 0.56), down = new Spring(0, 1.7, 0.46);
   const copy = $('.hero-copy'), hint = $('[data-hint]');
   const path = new Float32Array((POINTS + 1) * 3);
-  let t = 0, phase = 'ask', idle = 0, played = 0, from = null, top = 0, afresh = false;
+  let t = document.documentElement.classList.contains('arriving') ? -0.8 : 0, phase = 'ask', idle = 0, played = 0, from = null, top = 0, afresh = false;
 
   // the shape of the question mark at unit length, to know its size
   const unit = { x0: 0, x1: 0, y0: 0, y1: 0, mx: 0, my: 0 };
@@ -87,8 +87,7 @@ export function hero(k) {
   return {
     size() {
       // the copy's own height decides where Sky begins
-      const h = $('h1', copy);
-      top = Math.max(k.N + 24, copy.offsetTop + h.offsetHeight + clamp(k.H * 0.028, 14, 30));
+      top = Math.max(k.N + 24, copy.offsetTop + copy.offsetHeight + clamp(k.H * 0.028, 14, 30));
     },
 
     /** Starts from the question once more. */
@@ -163,7 +162,7 @@ export function hero(k) {
       stone.layout(M, W - M, G * (1 - close));
 
       const gap = Math.max(4, k.R * 0.7) * (1 - lift * 0.6), u = Math.max(0, up.x), d = Math.max(0, down.x);
-      const skyTop = (x) => { const y = horizon.at(x) - gap; return y - Math.max(0, rest - gap - t0) * u + 0 * x; };
+      const skyTop = (x) => { const y = horizon.at(x) - gap; return y - Math.max(0, rest - gap - t0) * u; };
       const skyLow = (x) => horizon.at(x) - gap;
       const stoneTop = (x) => horizon.at(x) + gap * (1 - close);
       const floor = H + 1;

@@ -62,7 +62,7 @@ export function services(k) {
 
       // ---- strata
       const set = (s, v) => (k.snap ? s.set(v) : s.step(dt, v));
-      set(top, P.base + P.head * (P.base > 0 ? 1 : 1));
+      set(top, P.base + P.head);
       bands.forEach((b, i) => set(b.h, P[i]));
       let y = top.x;
       const arriving = t < RISE;

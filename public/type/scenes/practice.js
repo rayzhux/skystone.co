@@ -22,15 +22,15 @@ export function headline(k) {
 
     size() {
       // where the first sentence ends, for the dot that is on its way here
-      const a = area(), w = rows[1].word.rest() || rows[1].word;
-      rows[1].word.f.fill(1);
-      w?.layout?.(k.M, k.W - k.M, k.G);
-      const u = rows[1].word, i = u.chars.length - 1, r = Math.min(u.wd[i] * 0.5, u.unit * 0.24);
-      k.marks.advice = { x: u.x[i] + u.wd[i] / 2, y: k.N + a - r, r };
+      const w = rows[1].word;
+      w.f.fill(1);
+      w.layout(k.M, k.W - k.M, k.G);
+      const i = w.chars.length - 1, r = Math.min(w.wd[i] * 0.5, w.unit * 0.24);
+      k.marks.advice = { x: w.x[i] + w.wd[i] / 2, y: k.N + area() - r, r };
     },
 
     enter(dir) {
-      if (dir < 0) rows.forEach((r, i) => r.h.set(0 * i));
+      if (dir < 0) rows.forEach((r) => r.h.set(0));
       else rows.forEach((r, i) => r.h.set(area() * share(i, 0)));
     },
 
@@ -238,7 +238,7 @@ export function facts(k) {
 
       if (!portrait) {
         const low = y1 - label;
-        const top = lerp(low, y0, up) - away * 0, floor = lerp(low, N, away), roof = lerp(top, N, away);
+        const top = lerp(low, y0, up), floor = lerp(low, N, away), roof = lerp(top, N, away);
         lid.place(roof, W);
         const near = pointer.active && pointer.y > N && pointer.y < H;
         if (near) cells.forEach((c, i) => { if (pointer.x >= (c.x0 ?? 0) - R && pointer.x < (c.x1 ?? 0) + R) pick = i; });
@@ -267,12 +267,12 @@ export function facts(k) {
         // four rows on a phone: the one being read stands tall
         const all = y1 - y0 - label * 4;
         let sum = 0;
-        cells.forEach((c, i) => { const to = i === live ? 2.3 : 1; if (k.snap) c.wide.set(to); else c.wide.step(dt, to); sum += c.wide.x; });
+        cells.forEach((c, i) => { const to = i === live ? 2 : 1.2; if (k.snap) c.wide.set(to); else c.wide.step(dt, to); sum += c.wide.x; });
         let y = y0;
         cells.forEach((q, i) => {
           const h = (q.wide.x / sum) * all * up * (1 - away), top = y;
           q.word.rest();
-          q.word.layout(k.pad, W - k.pad - (i === live ? 0 : 0), G);
+          q.word.layout(k.pad, W - k.pad, G);
           if (h > 4) q.word.draw(stage, () => top, () => top + h, 1, INK.stone, { hair: 2 });
           k.show(items[i], up * (1 - step(p, 0.8, 0.9)), k.pad, top + h + 8);
           q.y = top;

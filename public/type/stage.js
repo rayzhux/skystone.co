@@ -28,9 +28,11 @@ void main() {
 }`;
 
 export class Stage extends Shapes {
-  constructor(canvas) {
+  /** see: whether the page behind the canvas shows where nothing is drawn. */
+  constructor(canvas, { see = false } = {}) {
     super();
-    const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
+    this.see = see;
+    const gl = canvas.getContext('webgl2', { antialias: true, alpha: see, depth: false, stencil: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('webgl2-unavailable');
     this.canvas = canvas;
     this.gl = gl;
@@ -96,6 +98,7 @@ export class Stage extends Shapes {
     const gl = this.gl;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.uniform2f(this.uRes, this.w, this.h);
+    if (this.see) { gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); }
     const bytes = this.n * 12;
     if (bytes > this.uploaded) {
       this.uploaded = this.buf.byteLength;

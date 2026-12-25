@@ -31,6 +31,15 @@
     // gets the still edition: the same words and type, laid out as a page.
     (function (d) {
       d.classList.add('js');
+      try {
+        // reached through a transition: stay covered until site.js opens the page
+        var way = JSON.parse(sessionStorage.getItem('skystone-way'));
+        if (way && Date.now() - way.at < 8000) {
+          d.style.setProperty('--way', way.color);
+          d.classList.add('arriving');
+          setTimeout(function () { d.classList.remove('arriving'); }, 5000);
+        }
+      } catch (e) { /* no storage: the page simply appears */ }
       if (!window.WebGL2RenderingContext || matchMedia('(prefers-reduced-motion: reduce)').matches || innerHeight < 460) return;
       d.classList.add('live');
       setTimeout(function () { if (!window.__skystone) d.classList.remove('live'); }, 7000);
