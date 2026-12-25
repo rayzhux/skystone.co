@@ -1,124 +1,140 @@
-// Site behaviour outside the film: nav, reveals, office hours, copy address, the process playhead
-// and the contact plate. One rAF-throttled scroll handler drives everything scroll-linked.
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// What every page and both editions share: the menu, going places, the sky's sentence, office hours and the email.
+import { Wipe } from './type/wipe.js';
+import { here, palette, clock, describe } from './type/daylight.js';
+import { css } from './type/math.js';
+
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const root = document.documentElement;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const live = () => !!window.__skystone?.live;
 
-// ---------------------------------------------------------------- nav
-const nav = $('[data-nav]');
-const menuBtn = $('.nav-menu');
-menuBtn?.addEventListener('click', () => {
-  const open = !nav.classList.contains('is-open');
+// ---------------------------------------------------------------- the menu, on small screens
+const nav = $('[data-nav]'), menuButton = $('.nav-menu');
+function menu(open) {
+  if (!menuButton || open === nav.classList.contains('is-open')) return;
   nav.classList.toggle('is-open', open);
-  menuBtn.setAttribute('aria-expanded', String(open));
-  menuBtn.textContent = open ? 'Close' : 'Menu';
-});
-$$('.nav-links a').forEach((a) => a.addEventListener('click', () => {
-  if (!nav.classList.contains('is-open')) return;
-  nav.classList.remove('is-open');
-  menuBtn.setAttribute('aria-expanded', 'false');
-  menuBtn.textContent = 'Menu';
-}));
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && nav.classList.contains('is-open')) menuBtn.click();
-});
-
-// ---------------------------------------------------------------- reveals
-const reveals = $$('.reveal');
-const groups = new Map();
-reveals.forEach((el) => {
-  const p = el.parentElement;
-  const i = groups.get(p) || 0;
-  groups.set(p, i + 1);
-  el.style.setProperty('--d', `${Math.min(i, 6) * 90}ms`);
-});
-if ('IntersectionObserver' in window && !reduce) {
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach((en) => {
-      if (!en.isIntersecting) return;
-      en.target.classList.add('is-in');
-      io.unobserve(en.target);
-    });
-  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.01 });
-  reveals.forEach((el) => io.observe(el));
-  // never strand content: anything still hidden after a long idle gets shown
-  setTimeout(() => reveals.forEach((el) => {
-    const r = el.getBoundingClientRect();
-    if (r.top < innerHeight && r.bottom > 0) el.classList.add('is-in');
-  }), 2500);
-} else {
-  reveals.forEach((el) => el.classList.add('is-in'));
+  root.classList.toggle('menu-open', open);
+  menuButton.setAttribute('aria-expanded', String(open));
+  menuButton.textContent = open ? 'Close' : 'Menu';
+  for (const el of $$('main, footer')) el.inert = open;
 }
-window.addEventListener('beforeprint', () => reveals.forEach((el) => el.classList.add('is-in')));
+menuButton?.addEventListener('click', () => menu(!nav.classList.contains('is-open')));
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && nav?.classList.contains('is-open')) { menu(false); menuButton.focus(); }
+});
+matchMedia('(min-width: 861px)').addEventListener('change', (e) => { if (e.matches) menu(false); });
 
-// ---------------------------------------------------------------- office hours (Dubai, GST)
+// ---------------------------------------------------------------- going places
+const wipe = new Wipe();
+// what a place is called on the way there, and the colour of the letters
+const PLACES = {
+  '#top': ['Skystone', '#0e0e10'], '#practice': ['Practice', '#0e0e10'], '#services': ['Services', '#1f4fff'], '#process': ['Process', '#ff5a1f'],
+  '#clients': ['Clients', '#0e0e10'], '#contact': ['Contact', '#ff5a1f'], 'privacy/': ['Privacy', '#ff5a1f'], home: ['Skystone', '#ff5a1f'],
+};
+
+/** Puts the reading position, and the keyboard's, at a section. */
+function visit(hash, push = true) {
+  const id = hash.slice(1) || 'top', el = document.getElementById(id);
+  if (!el) return;
+  if (live()) window.__skystone.visit(id); else el.scrollIntoView();
+  el.tabIndex = -1;
+  el.focus({ preventScroll: true });
+  if (push) try { history.pushState(null, '', id === 'top' ? location.pathname + location.search : hash); } catch { /* a sandboxed frame */ }
+}
+
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('a[href]');
+  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank' || a.hasAttribute('download')) return;
+  const url = new URL(a.href, location.href);
+  if (url.origin !== location.origin || url.protocol === 'mailto:') return;
+  const x = e.clientX || innerWidth / 2;
+  const same = url.pathname === location.pathname || (a.getAttribute('href') || '').startsWith('#');
+  if (same && url.hash) {
+    if (!live()) { menu(false); return; }
+    e.preventDefault();
+    const [name, color] = PLACES[url.hash] || ['Skystone', '#0e0e10'];
+    wipe.through(name.toUpperCase(), color, x, () => { menu(false); if (a.hasAttribute('data-again')) window.__skystone.again(); visit(url.hash); });
+  } else if (!same && !calm.matches) {
+    e.preventDefault();
+    const [name, color] = url.pathname.includes('/privacy') ? PLACES['privacy/'] : PLACES[url.hash] || PLACES.home;
+    wipe.leave(name.toUpperCase(), color, x, url.href);
+  }
+});
+addEventListener('popstate', () => { if (live()) visit(location.hash, false); });
+addEventListener('pageshow', (e) => { if (e.persisted) wipe.clear(); });
+wipe.arrive();
+
+// ---------------------------------------------------------------- sound: off until it is asked for
+const soundButton = $('[data-sound]');
+if (soundButton && live() && (window.AudioContext || window.webkitAudioContext)) {
+  soundButton.hidden = false;
+  let sound = null;
+  soundButton.addEventListener('click', async () => {
+    const on = soundButton.getAttribute('aria-pressed') !== 'true';
+    soundButton.setAttribute('aria-pressed', String(on));
+    if (!sound) sound = new (await import('./type/sound.js')).Sound();
+    if (on) { await sound.start(); window.__skystone.kit.sound = sound; sound.pluck(2, 0.7, 0.5); } else { window.__skystone.kit.sound = null; sound.stop(); }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!sound || soundButton.getAttribute('aria-pressed') !== 'true') return;
+    if (document.hidden) sound.stop(); else sound.start();
+  });
+}
+
+// ---------------------------------------------------------------- the sky over Dubai, in a sentence and, on the still edition, in the page's colours
+function sky() {
+  const el = $('[data-sky]');
+  if (!el) return;
+  const now = here(), c = palette(now.height);
+  el.textContent = describe(now, clock());
+  if (!live()) for (const [name, v] of Object.entries({ top: c.top, mid: c.mid, low: c.low, ink: c.ink, stone: c.stone })) root.style.setProperty(`--sky-${name}`, css(v));
+}
+sky();
+setInterval(sky, 20000);
+
+// ---------------------------------------------------------------- office hours in Dubai
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-function tickOffice() {
+function hours() {
   const office = $('[data-office]');
   if (!office) return;
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', minute: '2-digit', weekday: 'short', hourCycle: 'h23' }).formatToParts(new Date());
   const get = (t) => parts.find((p) => p.type === t)?.value;
-  const hm = `${get('hour')}:${get('minute')}`;
-  const day = DAYS.indexOf(get('weekday'));
-  const mins = +get('hour') * 60 + +get('minute');
-  const workday = day >= 0 && day <= 4;
-  const open = workday && mins >= 9 * 60 && mins < 18 * 60;
-  office.classList.toggle('is-open', open);
-  if (open) {
-    office.textContent = `Open now · ${hm} in Dubai`;
-  } else {
-    let next = 'tomorrow';
-    if (workday && mins < 9 * 60) next = 'today';
-    else if (day === 4 || day === 5) next = 'Sunday';
-    office.textContent = `Closed · ${hm} in Dubai · opens ${next} 09:00`;
-  }
+  const hm = `${get('hour')}:${get('minute')}`, day = DAYS.indexOf(get('weekday')), mins = +get('hour') * 60 + +get('minute');
+  const workday = day >= 0 && day <= 4, open = workday && mins >= 9 * 60 && mins < 18 * 60;
+  let next = 'tomorrow';
+  if (workday && mins < 9 * 60) next = 'today';
+  else if (day === 4 || day === 5) next = 'Sunday';
+  const text = open ? `Open now · ${hm} in Dubai` : `Closed · ${hm} in Dubai · opens ${next} 09:00`;
+  if (office.textContent !== text) office.textContent = text;
 }
-tickOffice();
-setInterval(tickOffice, 20000);
+hours();
+setInterval(hours, 20000);
 
-// ---------------------------------------------------------------- copy address
-const copyBtn = $('[data-copy]');
-const copyStatus = $('.copy-status');
-copyBtn?.addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(copyBtn.dataset.copy);
-    copyStatus.textContent = 'Copied.';
-  } catch {
-    copyStatus.textContent = copyBtn.dataset.copy;
-  }
-  setTimeout(() => { copyStatus.textContent = ''; }, 2600);
-});
-
-// ---------------------------------------------------------------- scroll-linked: nav, process playhead, plate
-const practice = $('#practice');
-const process = $('[data-process]');
-const timeline = $('.timeline');
-const stages = $$('.tl-stage');
-const contact = $('#contact');
-
-let queued = false;
-function onScroll() {
-  queued = false;
-  const vh = innerHeight;
-  // nav turns solid once the paper has reached it
-  if (practice) nav.classList.toggle('is-solid', practice.getBoundingClientRect().top <= 72);
-
-  if (timeline && process) {
-    const r = timeline.getBoundingClientRect();
-    const p = clamp((vh * 0.82 - r.top) / (vh * 0.55));
-    process.style.setProperty('--tl', p.toFixed(4));
-    const idx = Math.min(3, Math.floor(p * 4 - 0.001));
-    stages.forEach((s, i) => {
-      s.classList.toggle('is-on', p > 0 && i <= Math.max(0, idx));
-      s.classList.toggle('is-now', p > 0 && i === Math.max(0, idx));
-    });
-  }
-  if (contact && !reduce) {
-    const r = contact.getBoundingClientRect();
-    contact.style.setProperty('--plate', clamp((vh - r.top) / (vh + r.height)).toFixed(4));
-  }
+// ---------------------------------------------------------------- the email. The page only prepares it: nothing is sent from here
+const form = $('[data-compose]');
+if (form) {
+  const input = $('input', form), mail = $('[data-mail]', form), copy = $('[data-copy]', form), status = $('.copy-status', form);
+  const to = mail.getAttribute('href'), address = copy.dataset.copy;
+  let timer = 0;
+  const say = (text, ms = 0) => {
+    clearTimeout(timer);
+    if (status.textContent !== text) status.textContent = text;
+    if (ms) timer = setTimeout(() => { status.textContent = ''; }, ms);
+  };
+  input.addEventListener('input', () => {
+    const line = input.value.trim();
+    mail.href = line ? `${to}?body=${encodeURIComponent(`${line}\n\n`)}` : to;
+    say(line ? 'Press Enter to open this in your email app. Nothing is sent from this page.' : '');
+  });
+  mail.addEventListener('click', () => say(`Opening your email app. If nothing happens, write to ${address}.`, 9000));
+  form.addEventListener('submit', (e) => { e.preventDefault(); mail.click(); });
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(address);
+      say('Copied.', 2600);
+    } catch {
+      say(address, 9000);
+    }
+  });
 }
-addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(onScroll); } }, { passive: true });
-addEventListener('resize', onScroll);
-onScroll();

@@ -3,8 +3,8 @@
 import { Stage } from './stage.js';
 import { Dot } from './dot.js';
 import { Pointer } from './pointer.js';
-import { clamp, rgb, blend, css } from './math.js';
-import { sun, palette } from './daylight.js';
+import { clamp, rgb, css } from './math.js';
+import { here, palette } from './daylight.js';
 import { hero } from './scenes/hero.js';
 import { headline, lede, terms, facts } from './scenes/practice.js';
 import { services, LENGTH as SERVICES } from './scenes/services.js';
@@ -68,7 +68,8 @@ function start() {
     W: 1, H: 1, VH: 1, N: 72, M: 16, G: 8, R: 10, pad: 32, portrait: false,
     time: 0, now: 0, dt: 0, S: 0, speed: 0,
     marks: {}, // places scenes hand on to each other
-    sun: sun(), sky: palette(sun().height),
+    sky: palette(here().height),
+    sound: null, // set by the sound button
     snap: false, // true for the frame after a jump: go straight to the end state
     /** Places a piece of real text: opacity and an offset in px. Hidden text stays readable to assistive tech. */
     show(el, a, x = 0, y = 0) {
@@ -85,13 +86,12 @@ function start() {
     },
     /** Colour of the navigation and of the text that sits on the stage. */
     ink(c) { k.navInk = c; },
-    busy() { k.awake = 1; },
   };
 
   const scenes = SCRIPT.map((s) => ({ ...s, el: document.getElementById(s.in) }));
   scenes.forEach((s) => { Object.assign(s, s.make(k)); });
 
-  let scale = 1, slow = 0, frames = 0;
+  let scale = 1, slow = 0, frames = 0, seen = 0;
   function pickScale() {
     const dpr = window.devicePixelRatio || 1;
     scale = Math.min(dpr < 1.5 ? 1.5 : dpr, 2);
@@ -127,13 +127,17 @@ function start() {
     measure();
     pickScale();
     stage.resize(k.W, k.VH, scale);
-    k.awake = 1;
+    seen = k.now;
   }
 
   // ---------------------------------------------------------------- the loop
-  let last = 0, current = null;
+  let last = 0, current = null, odd = false;
   function frame(now) {
     requestAnimationFrame(frame);
+    // when nobody has touched the page for a while it saves power: half the frames, and in the end none
+    if (k.S !== clamp(window.scrollY, 0, k.end) || pointer.active || document.activeElement?.id === 'first-line') seen = now;
+    const away = now - seen;
+    if (away > 180000 || (away > 25000 && (odd = !odd))) return;
     const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60;
     last = now;
     advance(now, dt);
@@ -159,6 +163,7 @@ function start() {
       current = s;
       from?.leave?.(s);
       s.enter?.(from ? Math.sign(scenes.indexOf(s) - scenes.indexOf(from)) : 0);
+      if (from?.in !== s.in) for (const a of links) if (a.hash === `#${s.in}`) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
     }
     const p = clamp((k.S - s.y0) / (s.y1 - s.y0));
 
@@ -193,30 +198,51 @@ function start() {
   }
 
   // ---------------------------------------------------------------- going places
+  const links = $$('.nav-links a');
   const spot = (name, p) => { const s = scenes.find((q) => q.name === name); return s.y0 + (s.y1 - s.y0) * p; };
+  /** Where a section is at rest: the moment its link leads to. */
+  const rest = (id) => { const s = scenes.find((q) => q.in === id); return s ? spot(s.name, s.rest || 0) : 0; };
   k.spot = spot;
+
   function jump(y) {
     window.scrollTo({ top: y, behavior: 'instant' });
     k.snap = true;
-    k.S = y;
+    k.S = clamp(y, 0, k.end);
   }
   k.jump = jump;
 
+  // the keyboard can reach things whose scene is not on: go to them
+  document.addEventListener('focusin', (e) => {
+    const slide = e.target.closest?.('.slide'), scene = e.target.closest?.('.scene');
+    if (slide && scene && !slide.classList.contains('on')) jump(rest(scene.id));
+  });
+
   addEventListener('resize', resize);
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); still(); });
+  setInterval(() => { k.sky = palette(here().height); }, 30000);
+
+  // the page is laid out by script, so its place in it is remembered by script too
+  history.scrollRestoration = 'manual';
+  const PLACE = 'skystone-place';
+  addEventListener('pagehide', () => { try { sessionStorage.setItem(PLACE, String(k.S / k.VH)); } catch { /* it opens at the top */ } });
   resize();
   document.fonts?.ready.then(resize);
+  const how = performance.getEntriesByType?.('navigation')[0]?.type;
+  let place = 0;
+  try { place = +sessionStorage.getItem(PLACE) || 0; } catch { /* it opens at the top */ }
+  if (location.hash.length > 1 && document.getElementById(location.hash.slice(1))) jump(rest(location.hash.slice(1)));
+  else if (place && (how === 'reload' || how === 'back_forward')) jump(place * k.VH);
 
-  const tick = () => { k.sun = sun(); k.sky = palette(k.sun.height); };
-  setInterval(tick, 30000);
-
-  if (query.has('sun')) { k.sun = { height: +query.get('sun'), rising: true }; k.sky = palette(k.sun.height); }
-  k.S = clamp(window.scrollY, 0, k.end);
   if (!query.has('hold')) requestAnimationFrame(frame);
 
-  // for the checks: step the page frame by frame and go to any moment of it
   window.__skystone = {
-    ready: true, live: true, kit: k, scenes: () => scenes.map((s) => s.name),
+    ready: true, live: true, kit: k,
+    /** Goes to a section. */
+    visit(id) { jump(rest(id)); },
+    /** The next visit to the top starts with the question again. */
+    again() { scenes[0].again(); },
+    // for the checks: step the page frame by frame, and go to any moment of it
+    scenes: () => scenes.map((s) => s.name),
     go(name, p = 0) { jump(spot(name, p)); },
     run(seconds, fps = 60) { for (let i = 0; i < seconds * fps; i++) advance(k.now + 1000 / fps, 1 / fps); },
   };

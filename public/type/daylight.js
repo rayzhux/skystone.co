@@ -36,6 +36,12 @@ export function palette(height) {
   return { top, mid, low, ink, stone };
 }
 
+/** The sun over Dubai at this moment. `?sun=12` in the address looks at another height, for checking the colours. */
+export function here() {
+  const h = new URLSearchParams(location.search).get('sun');
+  return h === null || h === '' || !Number.isFinite(+h) ? sun() : { height: +h, rising: true };
+}
+
 export const clock = (date = new Date()) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date);
 
 /** One plain sentence about it. */

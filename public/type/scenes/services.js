@@ -50,6 +50,8 @@ export function services(k) {
   const acts = [grow, order, relay, build, signal];
 
   return {
+    rest: (RISE + 0.1) / LENGTH,
+
     size() { tones = null; },
     enter(dir) { if (dir > 0) { bands.forEach((b) => b.h.set(0)); top.set(k.H); } },
 

@@ -18,6 +18,8 @@ export function headline(k) {
   };
 
   return {
+    rest: 0.22,
+
     size() {
       // where the first sentence ends, for the dot that is on its way here
       const a = area(), w = rows[1].word.rest() || rows[1].word;

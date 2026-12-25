@@ -22,6 +22,7 @@ export function contact(k) {
 
   return {
     ownDot: true,
+    rest: (ARRIVE + 0.08) / CONTACT,
 
     size() {
       place.top = Math.min(label.offsetTop, details.offsetTop) + panel.offsetTop;
@@ -90,6 +91,8 @@ export function end(k) {
   const g = () => 3000 * (k.H / 900);
 
   return {
+    rest: 1,
+
     size() { y = Math.round(panel.offsetTop - clamp(k.H * 0.035, 14, 34)); },
     enter() { landed = false; line.flat(); },
 

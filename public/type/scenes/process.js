@@ -25,6 +25,8 @@ export function process(k) {
   const sky = {}, land = {};
 
   return {
+    rest: 0.7 / LENGTH,
+
     size() { marks.forEach((m, i) => { m.wide = items[i].offsetWidth; }); },
     enter(dir) { landed = false; if (dir > 0) rows.forEach((r) => r.h.set(0)); },
 

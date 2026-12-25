@@ -31,6 +31,8 @@ export function clients(k) {
   };
 
   return {
+    rest: IN / LENGTH,
+
     size() {
       const { M, W, G } = k, { r, cy } = shape(), w = faces[0][1];
       w.f.fill(1);

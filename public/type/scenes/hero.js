@@ -20,7 +20,7 @@ export function hero(k) {
   const split = new Spring(0.43, 1.5, 0.5), up = new Spring(0, 1.55, 0.56), down = new Spring(0, 1.7, 0.46);
   const copy = $('.hero-copy'), hint = $('[data-hint]');
   const path = new Float32Array((POINTS + 1) * 3);
-  let t = 0, phase = 'ask', idle = 0, played = 0, from = null, top = 0;
+  let t = 0, phase = 'ask', idle = 0, played = 0, from = null, top = 0, afresh = false;
 
   // the shape of the question mark at unit length, to know its size
   const unit = { x0: 0, x1: 0, y0: 0, y1: 0, mx: 0, my: 0 };
@@ -91,7 +91,11 @@ export function hero(k) {
       top = Math.max(k.N + 24, copy.offsetTop + h.offsetHeight + clamp(k.H * 0.028, 14, 30));
     },
 
+    /** Starts from the question once more. */
+    again() { afresh = true; },
+
     enter(dir) {
+      if (afresh) { phase = 'ask'; t = 0; idle = 0; from = null; up.set(0); down.set(0); horizon.flat(); dot.size.set(0); return; }
       if (dir || k.S > k.H * 0.4) { phase = 'play'; t = 9; up.set(1); down.set(1); dot.size.to = radius(); }
       if (dir < 0) from = null;
     },
@@ -99,7 +103,8 @@ export function hero(k) {
     frame(p, dt) {
       const { W, H, M, G, sky: c, time, now } = k;
       const lift = step(p, 0.24, 0.84), close = step(p, 0.62, 0.985);
-      if (k.snap) { phase = 'play'; t = 9; up.set(1); down.set(1); horizon.flat(); }
+      if (afresh) afresh = false;
+      else if (k.snap) { phase = 'play'; t = 9; up.set(1); down.set(1); horizon.flat(); }
 
       stage.rect(0, 0, W, H * 0.45, c.top, c.mid);
       stage.rect(0, H * 0.45, W, k.VH, c.mid, c.low);
