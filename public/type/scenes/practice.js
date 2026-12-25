@@ -220,25 +220,25 @@ export function facts(k) {
   const { stage, pointer, dot, INK, $, $$ } = k;
   const el = $('.facts'), items = $$('.facts > div');
   const cells = [['DUBAI', 1.8], ['2024', 1.55], ['4', 1], ['2', 1]].map(([t, base]) => ({ word: new Word(t), base, wide: new Spring(base, 1.9, 0.6), heavy: new Spring(1, 2.2, 0.8) }));
-  const tall = [0, 1, 2].map(() => new Spring(1, 1.9, 0.6)); // the rows, on an upright window
+  const tall = [0, 1, 2].map(() => new Spring(1, 1.9, 0.6)); // the rows, on a narrow window
   const lid = new Line({ period: 0.4, damping: 3.2 });
   const g = () => 3000 * (k.H / 900), r = () => clamp(k.H * 0.03, 12, 28), hair = () => clamp(Math.min(k.W, k.H * 1.4) * 0.0026, 1.8, 4.5);
   const set = (spring, to, dt) => (k.snap ? spring.set(to) : spring.step(dt, to));
   let label = 60;
 
   return {
-    size() { label = Math.max(...items.map((i) => i.offsetHeight)) + clamp(k.H * 0.03, 14, 30); },
+    size() { label = Math.max(r() * 2.6, Math.max(...items.map((i) => i.offsetHeight)) + clamp(k.H * 0.03, 14, 30)); },
     enter(dir) { if (dir < 0) dot.y = Math.min(dot.y, k.H * 0.3); },
     frame(p, dt) {
-      const { W, H, N, M, G, R, portrait, now } = k;
+      const { W, H, N, M, G, R, now } = k, stacked = k.portrait || W < 860;
       stage.rect(0, 0, W, k.VH, INK.paper);
       k.ink(INK.stone, INK.paper);
       const up = outCubic(range(p, 0, 0.2)), away = step(p, 0.84, 1);
-      const y0 = N + r() * (portrait ? 1 : 2.4), y1 = H - M;
+      const y0 = N + r() * (stacked ? 1 : 2.4), y1 = H - M;
       const live = clamp(Math.floor(range(p, 0.12, 0.84) * 4), 0, 3);
       let pick = live;
 
-      if (!portrait) {
+      if (!stacked) {
         const low = y1 - label;
         const top = lerp(low, y0, up), floor = lerp(low, N, away), roof = lerp(top, N, away);
         lid.place(roof, W);
@@ -270,7 +270,7 @@ export function facts(k) {
           x += w + R * 3;
         });
       } else {
-        // three rows on an upright window, the last two facts side by side: the one being read stands tall
+        // three rows on a narrow window, the last two facts side by side: the one being read stands tall
         const rows = [[0], [1], [2, 3]], row = Math.min(live, 2), all = y1 - y0 - label * 3;
         rows.forEach((_, j) => set(tall[j], j === row ? 1.8 : 1, dt));
         const sum = tall[0].x + tall[1].x + tall[2].x;
@@ -289,7 +289,7 @@ export function facts(k) {
             q.word.layout(x, x + w, G);
             if (h > 4) q.word.draw(stage, () => top, () => top + h, clamp(q.heavy.x), INK.stone, { hair: hair() });
             k.show(items[i], up * (1 - step(p, 0.8, 0.9)), x, top + h + 8);
-            if (i === live) at = { x: x + w - r(), y: top + h + label * 0.44 };
+            if (i === live) at = { x: x + w - r(), y: top + h + Math.max(label * 0.44, r() * 1.2) };
             x += w + R * 2;
           }
           y += h + label;

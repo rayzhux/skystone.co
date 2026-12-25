@@ -62,7 +62,7 @@ A scene is a function that takes the kit `k` (size of the window, stage, dot, po
 - After a jump `k.snap` is true for one frame: springs must go straight to where they would have come to rest.
 - Two scenes that meet must agree on what is there. Places that carry over go through `k.marks`.
 - `k.ink(ink, ground)` sets the colour of the navigation, and what it is on. Call it every frame.
-- `npm run check` goes through every scene at five sizes and fails if a text never fits in the window.
+- `npm run check` goes through every scene at six sizes and fails if a text never fits in the window.
 
 ## Transitions
 

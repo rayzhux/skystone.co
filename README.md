@@ -62,7 +62,7 @@ These run the real site in headless Chromium. Each starts its own local server f
 
 | Command | What it does |
 | --- | --- |
-| `npm run check [-- https://skystone.co]` | Scrolls through every moment at five window sizes and checks links, transitions, menu, email, sound, fallbacks, 404 and content rules. Exits non-zero on failure. |
+| `npm run check [-- https://skystone.co]` | Scrolls through every moment at six window sizes and checks links, transitions, menu, email, sound, fallbacks, 404 and content rules. Exits non-zero on failure. |
 | `npm run perf` | Reports what a frame costs in every scene, on a desktop and a phone. |
 | `npm run card` | Renders `og.jpg` and `apple-touch-icon.png` from the page. |
 | `npm run fit` | Fits the giant rows of the still edition to the page. Run it after changing a heading. |

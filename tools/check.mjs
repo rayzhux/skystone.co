@@ -41,14 +41,14 @@ const place = (page) => page.evaluate(() => ({
 }));
 const settled = (page) => page.waitForFunction(() => document.querySelector('.wipe')?.hidden, null, { timeout: 15000 });
 
-// ---------------------------------------------------------------- every moment of the page, at five sizes of window
-const SIZES = [[1440, 900], [1280, 620], [820, 1180], [390, 844], [360, 640]];
+// ---------------------------------------------------------------- every moment of the page, at six sizes of window
+const SIZES = [[1440, 900], [1280, 620], [820, 1180], [720, 640], [390, 844], [360, 640]];
 const timeline = ([width, height]) => group(`Timeline, ${width} × ${height}`, {}, async ({ ok, visit }) => {
   const { page } = await visit('/', { hold: true, viewport: { width, height }, ...(width < 900 ? { isMobile: true, hasTouch: true } : {}) });
   const r = await page.evaluate(() => {
     const S = window.__skystone, k = S.kit, W = innerWidth, H = innerHeight;
     k.stage.end = () => {}; // everything but the drawing itself
-    const slides = [...document.querySelectorAll('.slide:not([data-hint], [data-again])')], read = new Set(), cut = new Set();
+    const slides = [...document.querySelectorAll('.slide:not([data-hint], [data-again], .facts), .facts > div')], read = new Set(), cut = new Set();
     const name = (el) => (el.querySelector('h3') || el).textContent.trim().replace(/\s+/g, ' ').slice(0, 40);
     S.run(4);
     let n = 0, blank = 0, longest = 0; // moments, and how many in a row show nothing but a colour
