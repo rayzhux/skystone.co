@@ -433,6 +433,7 @@ button, input { font: inherit; color: inherit; }
     .live .facts dt { font-size: clamp(14px, 2vw, 20px); }
     .live .svc .slide { font-size: clamp(19px, min(5.6vw, 3vh), 40px); }
     .live .stages .slide { font-size: clamp(18px, min(4.6vw, 2.3vh), 32px); }
+    .live .stages .slide:last-child { width: min(25em, 80vw); } /* the O ends beside it */
     .live .client-list .slide { font-size: clamp(20px, min(6.4vw, 3.2vh), 44px); }
   }
   @media (max-width: 760px) {

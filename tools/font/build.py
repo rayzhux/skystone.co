@@ -80,6 +80,6 @@ for m in data["masters"]:
 font, _, _ = varLib.build(ds)
 font.flavor = "woff2"
 font.recalcTimestamp = False  # the same letters give the same file
-font["head"].created = font["head"].modified = 0
+font["head"].created = font["head"].modified = 3881001600  # 25 December 2026, counted from 1904
 font.save(sys.argv[1])
 print(f"{sys.argv[1]}: {len(order)} glyphs")

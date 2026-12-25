@@ -6,7 +6,7 @@ import { pluck } from '../pointer.js';
 import { palette } from '../daylight.js';
 import { clamp, lerp, step, range, smooth, Spring, alpha, blend, rgb } from '../math.js';
 
-const OPEN = 0.95, PULL = 0.6, PASS = 2.4, LEAVE = 0.6; // screens: the headline, the O stretching, the way through, out
+const OPEN = 0.95, PULL = 0.6, PASS = 2.4, LEAVE = 0.44; // screens: the headline, the O stretching, the way through, out
 export const LENGTH = OPEN + PULL + PASS + LEAVE;
 
 const DAWN = rgb('#c4825e'); // the ground before the sun is on it

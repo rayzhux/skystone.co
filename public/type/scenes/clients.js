@@ -5,8 +5,8 @@ import { Line } from '../line.js';
 import { pluck } from '../pointer.js';
 import { clamp, lerp, range, smooth, inOut, outCubic, Spring } from '../math.js';
 
-const IN = 0.45, EACH = 0.55, OUT = 0.7; // screens: arriving, one face to the next, and the dot taking over the window
-export const LENGTH = IN + EACH * 5 + OUT;
+const IN = 0.45, EACH = 0.62, OUT = 0.7; // screens: arriving, one face to the next, and the dot taking over the window
+export const LENGTH = IN + EACH * 4.5 + OUT;
 
 const FACES = [['WHO WE', 'WORK WITH●'], ['PRINCIPALS &', 'FAMILY OFFICES'], ['COMPANIES', '& GROUPS'], ['INSTITUTIONS', '& PROGRAMMES'], ['INTERNATIONAL', 'INVESTORS']];
 const TURN = 1.16; // angle of one face, radians
@@ -51,7 +51,7 @@ export function clients(k) {
       k.dotInk = INK.sun;
 
       // ---- which face is in front; it rests there for a while before the next comes round
-      const f = clamp((t - IN * 0.6) / EACH, 0, 4.35), i = Math.min(4, Math.floor(f)), at = i + (i < 4 ? inOut(range(f - i, 0.38, 1)) : 0);
+      const f = clamp((t - IN * 0.6) / EACH, 0, 4.35), i = Math.min(4, Math.floor(f)), at = i + (i < 4 ? inOut(range(f - i, 0.44, 1)) : 0);
       if (pointer.active && Math.abs(pointer.vy) > 30 && pointer.y < gy) flick.v += clamp(pointer.vy, -2500, 2500) * dt * 0.006;
       flick.step(dt, 0);
       const arrive = outCubic(range(t, 0, IN)), turned = -(at * TURN);
