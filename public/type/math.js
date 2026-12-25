@@ -52,4 +52,4 @@ export const blend = (p, q, k) => {
   return pack(m(0), m(8), m(16), m(24));
 };
 export const alpha = (p, a) => ((p & 0xffffff) | (Math.round(clamp(a) * 255) << 24)) >>> 0;
-export const css = (p) => `rgb(${p & 255} ${(p >>> 8) & 255} ${(p >>> 16) & 255})`;
+export const css = (p) => { const a = p >>> 24; return `rgb(${p & 255} ${(p >>> 8) & 255} ${(p >>> 16) & 255}${a < 255 ? ` / ${(a / 255).toFixed(3)}` : ''})`; };

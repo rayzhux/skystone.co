@@ -3,10 +3,10 @@
 import { Word } from '../word.js';
 import { Line } from '../line.js';
 import { pluck } from '../pointer.js';
-import { clamp, lerp, step, range, smooth, inOut, outCubic, Spring } from '../math.js';
+import { clamp, lerp, range, smooth, inOut, outCubic, Spring } from '../math.js';
 
-const IN = 0.35, EACH = 0.55; // screens: arriving, and one face to the next
-export const LENGTH = IN + EACH * 5 + 0.1;
+const IN = 0.45, EACH = 0.55, OUT = 0.7; // screens: arriving, one face to the next, and the dot taking over the window
+export const LENGTH = IN + EACH * 5 + OUT;
 
 const FACES = [['WHO WE', 'WORK WITH●'], ['PRINCIPALS &', 'FAMILY OFFICES'], ['COMPANIES', '& GROUPS'], ['INSTITUTIONS', '& PROGRAMMES'], ['INTERNATIONAL', 'INVESTORS']];
 const TURN = 1.16; // angle of one face, radians
@@ -16,7 +16,7 @@ export function clients(k) {
   const faces = FACES.map((f) => f.map((t) => new Word(t)));
   const copy = $$('.client-list .slide');
   const ground = new Line({ period: 0.46, damping: 2.4 });
-  const rise = new Spring(0, 1.8, 0.6), flick = new Spring(0, 1.1, 0.34);
+  const flick = new Spring(0, 1.1, 0.34);
   const warpAt = (cy, r) => (x, y, o) => {
     // y is a length along the drum; bend it round, and let the far parts shrink
     const a = clamp(y / r, -Math.PI / 2, Math.PI / 2), z = (2.6 * r) / (2.6 * r + r * (1 - Math.cos(a)));
@@ -37,11 +37,13 @@ export function clients(k) {
       w.layout(M, W - M, G);
       const i = w.chars.length - 1, d = Math.min(w.wd[i] * 0.5, w.unit * 0.24), a = (TURN * r) / 2 - k.R;
       k.marks.with = { x: w.x[i] + w.wd[i] / 2, y: cy + Math.sin((a - d) / r) * r, r: d };
+      k.marks.ground = Math.round(shape().gy);
     },
-    enter(dir) { landed = dir < 0; rise.set(dir > 0 ? 0 : 1); },
+    enter(dir) { landed = dir < 0; if (dir > 0) ground.flat(); },
 
     frame(p, dt) {
       const { W, H, M, G, R, now, portrait } = k, t = p * LENGTH, { gy, r, cy } = shape();
+      const gone = range(t, LENGTH - OUT, LENGTH - 0.06); // the dot swells until it is all there is
       stage.rect(0, 0, W, k.VH, INK.sky);
       k.ink(INK.stone);
       k.dotInk = INK.sun;
@@ -50,10 +52,9 @@ export function clients(k) {
       const f = clamp((t - IN * 0.6) / EACH, 0, 4.35), i = Math.min(4, Math.floor(f)), at = i + (i < 4 ? inOut(range(f - i, 0.38, 1)) : 0);
       if (pointer.active && Math.abs(pointer.vy) > 30 && pointer.y < gy) flick.v += clamp(pointer.vy, -2500, 2500) * dt * 0.006;
       flick.step(dt, 0);
-      const spin = -(at * TURN) + clamp(flick.x, -0.5, 0.5);
-      const arrive = outCubic(range(t, 0, IN));
-      if (k.snap) rise.set(1); else rise.step(dt, range(t, 0, IN * 0.7) > 0.02 ? 1 : 0);
-      ground.place(lerp(H + 20, gy, clamp(rise.x, 0, 1.2)), W);
+      const arrive = outCubic(range(t, 0, IN)), turned = -(at * TURN);
+      const spin = turned + clamp(flick.x, -0.5, 0.5) + (1 - arrive) * 1.9; // it comes up out of the ground
+      ground.place(Math.round(gy), W);
       if (k.snap) ground.flat();
       ground.push = clamp(-k.jolt * 0.28, -6500, 6500);
 
@@ -70,16 +71,16 @@ export function clients(k) {
           w.step(dt);
           w.layout(M, W - M, G);
           const front = Math.pow(Math.max(0, Math.cos(clamp(mid * 1.02, -1.57, 1.57))), 1.5);
-          w.draw(stage, () => y0, () => y1, lerp(0, 1, front) * lerp(0.05, 1, arrive), INK.stone, { hair: 1.6, warp });
+          w.draw(stage, () => y0, () => y1, front * lerp(0.2, 1, arrive), INK.stone, { hair: 1.6, warp });
         });
       });
 
       // ---- the ground it rolls out of
-      if (rise.x > 0.05 && landed) { const s = pluck(ground, pointer, { max: H * 0.08, now }); if (s) k.sound?.pluck(0, s / (H * 0.08), pointer.x / W); }
+      if (landed && !gone) { const s = pluck(ground, pointer, { max: H * 0.08, now }); if (s) k.sound?.pluck(0, s / (H * 0.08), pointer.x / W); }
       stage.field(ground.at, () => k.VH + 2, 0, W, INK.sand, 80);
 
       // ---- the dot is the full stop of the question; when that face turns away it drops onto the line and rolls on
-      const rad = clamp(H * 0.034, 13, 32), o = {}, w = faces[0][1], d = w.dot, a = spin + TURN / 2;
+      const rad = clamp(H * 0.034, 13, 32), o = {}, w = faces[0][1], d = w.dot, a = turned + TURN / 2;
       const home = W * (portrait ? 0.86 : lerp(0.62, 0.94, range(at, 1, 4)));
       if (at < 0.12 && !(landed && at > 0.02)) {
         landed = false;
@@ -87,6 +88,12 @@ export function clients(k) {
         dot.size.to = d.r;
         if (k.snap) { dot.x = o.x; dot.y = o.y; dot.size.set(d.r); }
         dot.follow(o.x, o.y, dt, 5, 0.8);
+      } else if (gone > 0) {
+        const e = gone * gone * (3 - 2 * gone), full = Math.hypot(W, k.VH) * 0.56, r = rad + (full - rad) * Math.pow(gone, 2.4);
+        dot.size.set(r);
+        dot.at(lerp(home, W / 2, e), lerp(gy - rad, H / 2, e) - Math.sin(Math.min(1, gone * 2.2) * Math.PI) * H * 0.07, dt);
+        dot.vx = dot.vy = 0;
+        landed = true;
       } else {
         if (!landed) { landed = true; dot.leap(home, gy - rad, 3000 * (H / 900), 0.75); }
         dot.size.to = rad;
@@ -97,9 +104,9 @@ export function clients(k) {
 
       copy.forEach((el, n) => {
         const v = Math.abs(at - (n + 1)), s = 1 - smooth(range(v, 0.12, 0.42));
-        k.show(el, s, 0, clamp(n + 1 - at, -1, 1) * 70);
+        k.show(el, s * (1 - range(gone, 0.3, 0.55)), 0, clamp(n + 1 - at, -1, 1) * 70);
       });
-      void step;
+      if (gone > 0.985) k.stop = INK.paper;
     },
   };
 }

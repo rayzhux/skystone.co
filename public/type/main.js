@@ -10,6 +10,7 @@ import { headline, lede, terms, facts } from './scenes/practice.js';
 import { services, LENGTH as SERVICES } from './scenes/services.js';
 import { process, LENGTH as PROCESS } from './scenes/process.js';
 import { clients, LENGTH as CLIENTS } from './scenes/clients.js';
+import { contact, end, CONTACT, END } from './scenes/contact.js';
 
 /** The page's colours, from the top of the sky down to the ground. */
 export const INK = {
@@ -26,6 +27,8 @@ const SCRIPT = [
   { name: 'services', in: 'services', make: services, len: SERVICES },
   { name: 'process', in: 'process', make: process, len: PROCESS },
   { name: 'clients', in: 'clients', make: clients, len: CLIENTS },
+  { name: 'contact', in: 'contact', make: contact, len: CONTACT },
+  { name: 'end', in: 'end', make: end, len: END },
 ];
 
 const root = document.documentElement;

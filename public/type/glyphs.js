@@ -164,6 +164,13 @@ const slant = (run, rise, s, t) => {
   return (s * c * c + t * (1 - c * c)) / Math.max(c, 0.35);
 };
 
+/** Where the point of a question or exclamation mark sits in its cell. */
+export function point(ch, w, h, s) {
+  if (ch === '!') { const r = Math.min(s * 0.56, h * 0.13); return { x: w / 2, y: h - r, r }; }
+  const r = Math.min(Math.max(s * 0.56, 2), w * 0.24, h * 0.13);
+  return { x: Math.min(w / 2, w - s * 1.42), y: h - r, r };
+}
+
 // Every glyph: (pen, w, h, s, t, r) with s the upright stem, t the level stem and r the outer radius.
 const G = {
   A(p, w, h, s, t) {
@@ -372,20 +379,30 @@ const G = {
     p.bar(x - s / 2, k, x + s / 2, y + t / 2);
   },
   '?'(p, w, h, s, t, r) {
-    const y = Math.max(h * 0.3, t * 1.1), m = Math.max(h * 0.44, t * 1.6), c = Math.min(w / 2, w - s * 1.42), b = Math.min(Math.max(s * 0.56, 2), w * 0.24, h * 0.13);
-    p.orth([s / 2, y, s / 2, t / 2, w - s / 2, t / 2, w - s / 2, m, c, m, c, h * 0.7], s, t, [r, r, r, r * 0.5]);
-    p.dot(c, h - b, b);
+    G['¿'](p, w, h, s, t, r);
+    const o = point('?', w, h, s);
+    p.dot(o.x, o.y, o.r);
   },
   '!'(p, w, h, s) {
-    const c = w / 2, b = Math.min(s * 0.56, h * 0.13);
+    G['¡'](p, w, h, s);
+    const o = point('!', w, h, s);
+    p.dot(o.x, o.y, o.r);
+  },
+  // the same two without their points, for when the dot itself takes that place
+  '¿'(p, w, h, s, t, r) {
+    const y = Math.max(h * 0.3, t * 1.1), m = Math.max(h * 0.44, t * 1.6), c = point('?', w, h, s).x;
+    p.orth([s / 2, y, s / 2, t / 2, w - s / 2, t / 2, w - s / 2, m, c, m, c, h * 0.7], s, t, [r, r, r, r * 0.5]);
+  },
+  '¡'(p, w, h, s) {
+    const c = w / 2, b = point('!', w, h, s).r;
     p.diag(c - s / 2, c + s / 2, 0, c - s * 0.36, c + s * 0.36, h - b * 2.9);
-    p.dot(c, h - b, b);
   },
   '.'(p, w, h, s) { const b = Math.min(Math.max(s * 0.56, 2), h * 0.16, w * 0.5); p.dot(w / 2, h - b, b); },
   ','(p, w, h, s) {
-    const b = Math.min(Math.max(s * 0.56, 2), h * 0.16, w * 0.5), c = w / 2;
-    p.dot(c, h - b, b);
-    p.diag(c - b * 0.1, c + b, h - b, c - b * 0.9, c - b * 0.1, h + b * 1.1);
+    // it stands on the line instead of hanging below it, because rows are set solid
+    const b = Math.min(Math.max(s * 0.56, 2), h * 0.14, w * 0.5), c = w / 2, y = h - b * 2;
+    p.dot(c, y, b);
+    p.diag(c - b * 0.1, c + b, y, c - b * 0.9, c - b * 0.1, h);
   },
   ':'(p, w, h, s) { const b = Math.min(Math.max(s * 0.56, 2), h * 0.14, w * 0.5); p.dot(w / 2, h - b, b); p.dot(w / 2, h * 0.36, b); },
   ';'(p, w, h, s, t) { const b = Math.min(Math.max(s * 0.56, 2), h * 0.14, w * 0.5); G[','](p, w, h, s, t); p.dot(w / 2, h * 0.36, b); },
@@ -437,7 +454,7 @@ G['£'] = G.L;
 /** How wide each glyph wants to be next to its neighbours, before the row is stretched to fit. */
 const WIDTH = {
   I: 0.44, M: 1.34, W: 1.46, J: 0.86, L: 0.84, T: 0.94, F: 0.86, E: 0.9, 1: 0.62, '&': 1.12, '@': 1.6, '%': 1.36, '?': 0.96,
-  '.': 0.44, ',': 0.44, ':': 0.44, ';': 0.44, '!': 0.46, '\'': 0.36, '’': 0.36, '‘': 0.36, '"': 0.62, '“': 0.62, '”': 0.62,
+  '¿': 0.96, '¡': 0.46, '.': 0.44, ',': 0.44, ':': 0.44, ';': 0.44, '!': 0.46, '\'': 0.36, '’': 0.36, '‘': 0.36, '"': 0.62, '“': 0.62, '”': 0.62,
   '-': 0.6, '–': 0.8, '—': 1.2, '/': 0.72, '(': 0.62, ')': 0.62, ' ': 0.3, '#': 1.16, '+': 0.9, '=': 0.9,
 };
 export const widthOf = (ch) => WIDTH[ch] ?? 1;
@@ -445,7 +462,7 @@ export const has = (ch) => ch in G;
 
 /** Text as the typeface can set it: capitals, no accents, typographic marks kept. */
 export const setText = (str) => [...String(str).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()]
-  .map((c) => (/\s/.test(c) ? ' ' : c)).filter(has).join('');
+  .map((c) => (/\s/.test(c) ? ' ' : c)).filter((c) => has(c) && c !== '¿' && c !== '¡').join('');
 
 /**
  * Stems for a box: weight 0 is a hairline (hair px), 1 is as heavy as the box can carry and stay readable.

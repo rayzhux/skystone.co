@@ -4,7 +4,7 @@ import { widthOf, stems } from './glyphs.js';
 
 const ST = [0, 0];
 // glyphs that are little more than a stem may fill their cell with it; the rest need room for a counter
-const STEMMY = { I: 0.94, 1: 0.62, '!': 0.9, '.': 0.94, ',': 0.94, ':': 0.94, '\'': 0.9, '’': 0.9, '-': 1, '/': 0.6, '(': 0.6, ')': 0.6 };
+export const STEMMY = { I: 0.94, 1: 0.62, '!': 0.9, '.': 0.94, ',': 0.94, ':': 0.94, '\'': 0.9, '’': 0.9, '¡': 0.9, '-': 1, '/': 0.6, '(': 0.6, ')': 0.6 };
 
 export class Word {
   constructor(text) {
