@@ -50,7 +50,7 @@ unless given a URL.
 | --- | --- |
 | `npm run check [-- https://skystone.co]` | Runs the functional checks: the sun, the five pieces, sharing, fallbacks, reduced motion, 404, content rules. Exits non-zero on failure. |
 | `npm run perf` | Reports render cost for each part of the page on laptop, desktop and phone profiles. |
-| `npm run stills [-- name …]` | Renders the social card and the posters into `public/art/`. |
+| `npm run stills [-- name …]` | Renders the social card and the posters into `public/art/`, and the home-screen icon from `favicon.svg`. |
 
 Requirements:
 - Playwright is intentionally not a dependency, so CI never installs it. Install it with

@@ -85,4 +85,4 @@ stops the clock and exposes `window.__art`, whose `step(frames, seconds)` moves 
 
 ## Images
 
-`npm run stills` renders `og.jpg`, `poster.jpg` and `poster-tall.jpg` from the artwork itself (seed 58, 17:21).
+`npm run stills` renders `og.jpg`, `poster.jpg` and `poster-tall.jpg` from the artwork itself (seed 58, 17:21), and `apple-touch-icon.png` from `favicon.svg`: the S of Marcellus over banded stone around a sun, in the colours of that same hour.
