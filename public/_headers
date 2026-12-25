@@ -13,10 +13,14 @@
 /site.js
   Cache-Control: public, max-age=0, must-revalidate
 
-/film/*
+/type/*
   Cache-Control: public, max-age=0, must-revalidate
 
-/stills/*
+/type/skystone-elastic.woff2
+  ! Cache-Control
+  Cache-Control: public, max-age=604800
+
+/og.jpg
   Cache-Control: public, max-age=604800
 
 /favicon.svg

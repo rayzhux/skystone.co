@@ -79,5 +79,7 @@ for m in data["masters"]:
     ds.addSource(SourceDescriptor(font=build(m), location={"Weight": m["wght"], "Width": m["wdth"]}, familyName=FAMILY))
 font, _, _ = varLib.build(ds)
 font.flavor = "woff2"
+font.recalcTimestamp = False  # the same letters give the same file
+font["head"].created = font["head"].modified = 0
 font.save(sys.argv[1])
 print(f"{sys.argv[1]}: {len(order)} glyphs")

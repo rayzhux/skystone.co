@@ -1,8 +1,21 @@
 # Design
 
-skystone.co is a one-page site for Skystone Partners, an advisory firm in Dubai. A fifteen-second film of
-abstract light is the hero (see [FILM.md](FILM.md)), and everything else is quiet, readable and built from
-three colours.
+skystone.co is a one-page site for Skystone Partners, an advisory firm in Dubai. Its title is also its story: *from the
+first question to delivery*. The page opens on a question mark and closes on a full stop, and the dot under the one
+becomes the other.
+
+## The idea
+
+There are three things on the page, and they are the same three from top to bottom.
+
+- **The letters.** Sky is light and stone is heavy, so weight is the site's main means of expression. Letters go from a
+  hairline to a solid block, and from very narrow to very wide, without being distorted.
+- **The line.** Every rule is a string under tension. It can be plucked, pulled and landed on, and the words above and
+  below it follow.
+- **The dot.** There is only one. It is the point of the question mark, the sun on the horizon, the reader's place in a
+  paragraph, the thing that acts in each discipline, and the last full stop.
+
+Nothing else is needed: no photographs, no icons, no gradients except the sky.
 
 ## Positioning and voice
 
@@ -10,7 +23,7 @@ three colours.
   Investment Advisory, Management Consulting, Programme Management, Implementation & Oversight, and Strategic
   Insights. The line is *Investment. Insights. Implementation.*
 - **Voice.** Plain, senior and calm. Short sentences, no jargon, and not too technical. Say what we do and
-  how; avoid adjectives about ourselves.
+  how; avoid adjectives about ourselves. The type is loud so that the words can stay quiet.
 - **Language.** English only.
 
 ### Content rules
@@ -21,81 +34,73 @@ three colours.
   legal name *Skystone Partners L.L.C-FZ* in the footer and structured data.
 - **Retired positioning stays gone.** Construction, real estate and the earlier regional framing no longer
   describe the firm and must not come back.
-- **The check guards this.** `npm run check` fails if retired terms appear on the page. Private terms can be
+- **The check guards this.** `npm run check` fails if retired terms appear on any page. Private terms can be
   added to `tools/banned.local.txt`, which is not committed.
 
 ## Type
 
-One family: **Geist**, with **Geist Mono** for figures. Both are loaded from Google Fonts, Geist at weights
-300–800.
+| Face | Use |
+| --- | --- |
+| **Skystone Elastic** | Everything set large. Capitals only. Drawn in `public/type/glyphs.js`; the font file has a weight axis (100–900) and a width axis (25–300). |
+| **Newsreader** | Everything that is read: the lede, the terms, descriptions. 18px and up, tracking −0.015 to −0.034em as it grows. |
+| **Geist** | Everything that is used: navigation, buttons, labels, small print. 13px and up. |
 
-| Role | Size | Weight | Notes |
-| --- | --- | --- | --- |
-| Display (section titles) | `clamp(44px, 6.2vw, 108px)` | 600 | Tracking −0.045em. The second clause is set in **300** and a second colour instead of italics (Geist has none). |
-| Lede | `clamp(22px, 2.2vw, 34px)` | 400 | Tracking −0.025em |
-| Body | 17px / 1.65 | 400 | 16px on phones |
-| Kicker | 14px | 500 | Mono index number (`01`), a short rule, then the label |
-| Hero title (h1) | `clamp(20px, 1.6vw, 26px)` | 500 | Modest on purpose: the film is the hero |
-| Film chapter titles | `clamp(34px, 4.6vw, 92px)` | 600 / 300 | Two lines, lower left, with a mono counter and an accent rule |
-| End card mark | `clamp(54px, 8.4vw, 168px)` | 600 | Tracking −0.055em, with the accent dot |
-
-Tall frames (phones and the vertical film cut) step the film's type up; see `@media (max-aspect-ratio: 4/5)`.
+- A giant heading always fills the width of the window, less a margin of 1.25%. Rows of one heading share their height,
+  not their letter widths.
+- One idea per row, one or two words. If a row needs more than about 14 letters, break it.
 
 ## Colour
 
-Three colours, plus alpha steps of the first two.
+From the top of the sky to the ground, always as flat fields that reach the edges.
 
 | Token | Value | Use |
 | --- | --- | --- |
-| `--ink` | `#0B0C10` | Page background and dark sections; text on paper |
-| `--paper` | `#F4F2EE` | Light sections; text on ink (`--paper-88/72/56` for secondary text, `-24/-14` for rules) |
-| `--accent` | `#F2A65E` | The sun dot, primary button, kicker numbers and emphasis on ink, and light in the film |
+| `--sky` | `#a9d6ff` | Investment Advisory, clients, the quieter pages. The hero's sky follows the real one, see below |
+| `--sea` | `#1f4fff` | Management Consulting |
+| `--sun` | `#ff5a1f` | The dot, Programme Management, contact |
+| `--sand` | `#eccb98` | Implementation & Oversight, the ground |
+| `--stone` | `#0e0e10` | Ink, Strategic Insights, process, the footer |
+| `--paper` | `#ffffff` | The practice; type on sea and stone |
 
-On paper sections, emphasis uses `--ink-60`, never the accent: accent text fails contrast on paper. Secondary
-text never drops below `--paper-72` on ink or `--ink-72` on paper. There are no coloured glows; shadows are
-neutral ink.
+Text is stone on sky, sun, sand and paper, and paper on sea and stone. Sun is never a text colour.
 
-## Layout
+**The sky over the hero is the sky over Dubai.** `daylight.js` works out the height of the sun there from the clock and
+mixes the colours from it: blue at noon, orange and rose at dusk, stars at night. A sentence on the page says so.
 
-In order down the page:
+## The page
 
-1. **Hero:** the film is full-bleed and sticky, with the page title at top left and the player along the
-   bottom. As the next section slides over, the film scales back slightly and dims.
-2. **01 Practice:** on paper. Display title, lede, two columns and four facts.
-3. **02 Services:** on ink. Five disciplines, each with a still from the film that jumps to its chapter; two
-   large items, then three.
-4. **03 Process:** on paper. Four stages with a playhead that follows the scroll.
-5. **04 Clients:** on ink. Four client types.
-6. **05 Contact:** on ink. The horizon image has its own band at the top, so no line of light runs behind
-   text. Below it sit the email button, copy button, office, hours (with live open or closed status) and
-   languages.
-7. **Footer:** wordmark, line, disclaimer, legal name and privacy link.
+| Section | What happens |
+| --- | --- |
+| **Opening** | A question mark is written, unrolls into a horizon, and its dot lands on it. *Sky* rises above the line in hairlines, *Stone* drops below it. The horizon can be pulled. |
+| **Practice** | *Clear advice. Carried through.* in four rows that breathe. The dot reads the lede out, word by word. Four facts, whose weight follows the dot. |
+| **Services** | *Five disciplines. One standard.* over an index of five strata. Each opens in turn, and its two words act it out: Advisory climbs, Consulting is untangled, Programme and Management fall into step, Implementation is checked letter by letter, and Insights comes out of the noise. |
+| **Process** | The O of *long horizons* stretches until the window is inside it. The sun comes up in there, and the four stages stand along the way. |
+| **Clients** | A drum of names rolls up out of the ground. The one facing you is heavy. At the end the dot swells until it is the page. |
+| **Contact** | *Start with an email.* As soon as somebody types a first line, that line is set in its place, as large as it can be. Nothing is sent from the page: Enter opens their email app. |
+| **Full stop** | The orange page shrinks into the last full stop of *Skystone.*, which leads back to the first question. |
 
-The gutter is `clamp(20px, 4.2vw, 72px)` and the maximum width is 1440px. The phone breakpoint is 760px; at
-1100px the grids collapse to two columns.
+Links between sections and pages go through a word: the name of the place comes up over the window, closes until it is
+solid, and opens on the other side.
+
+The privacy page keeps its heading pressed against the top edge, with the dot showing how far you have read. On the 404
+page the dot is the zero, and it can be thrown.
 
 ## Motion
 
-- **Site:** reveals rise 24px and fade in over 1.1 s on `cubic-bezier(0.16, 1, 0.3, 1)`, staggered 90ms
-  within a group. The film scales under the practice section, the process playhead scrubs with scroll, and the
-  contact plate eases in scale. Only transform and opacity animate.
-- **Film:** see [FILM.md](FILM.md).
-- **Reduced motion:** reveals are static, the film holds its end card, and scroll-linked transforms are off.
+- **Everything has weight.** Springs and strings, not easing curves, wherever something is touched. Scrolling is native
+  and never taken over; the stage follows it with a short lag.
+- **Stops are readable.** Every section has a moment where it stands still, and links lead to that moment.
+- **Hands first.** Pointer and finger get an answer in the same frame. Left alone, the page only breathes.
 
-## Imagery
+## Two editions
 
-- **Abstract light only.** Every image is rendered from the film's forms as a long exposure: the galaxy,
-  combed threads, aligning orbits, lattice and scan, and the signal through noise, plus the horizon. No stock
-  photography and no literal objects.
-- **The look.** A deep ink void, crisp particles, a few bright highlights, warm accent on heads and signals,
-  and restrained bloom.
-- **Sizes.** Images are 1600×1000 WebP (16:10); the contact plate is 2400×1350. They are decorative
-  (`alt=""`), because the adjacent headings carry the meaning.
-- **Adding or replacing one.** Edit `tools/stills.json` and run `npm run stills`.
+- **Live** needs WebGL2, a window at least 460px high, and a visitor who has not asked for less motion.
+- **Still** is the same text in the same type as an ordinary page, each row fitted to the window. It is what visitors get
+  otherwise: with reduced motion, without WebGL2 or JavaScript, and on paper.
 
 ## Accessibility
 
-- A skip link, visible focus (accent on ink, ink on paper), and ARIA on the player (a slider with value text,
-  and pressed state on the sound button).
-- The film has a screen-reader description (`#film-description`). The overlay and canvas are `aria-hidden`.
-- There are fallbacks for reduced motion, no WebGL and no JavaScript (see [FILM.md](FILM.md)).
+- The text is always real text in the document, in reading order; the canvas is `aria-hidden`.
+- Links move the keyboard's place as well as the page. Tabbing to something whose scene is not on goes to that scene.
+- Skip link, visible focus, a menu that takes the page behind it out of reach, status messages in a live region.
+- Sound is off until it is asked for.

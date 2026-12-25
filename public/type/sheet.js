@@ -1,4 +1,4 @@
-// The same shapes on a 2D canvas, for whatever has to lie over the whole page: the transitions and the menu.
+// The same shapes on a 2D canvas, for what has to lie over the whole page: the transitions.
 import { Shapes } from './shapes.js';
 import { css } from './math.js';
 

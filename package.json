@@ -1,16 +1,18 @@
 {
   "name": "skystone.co",
   "private": true,
+  "type": "module",
   "version": "0.1.0",
-  "description": "Skystone Partners — investment advisory and management consulting, Dubai. Static site with a live WebGL film, deployed on Cloudflare Workers.",
+  "description": "Skystone Partners — investment advisory and management consulting, Dubai. Static site set in its own elastic typeface, drawn live with WebGL2 and deployed on Cloudflare Workers.",
   "scripts": {
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "serve": "node tools/serve.mjs",
     "check": "node tools/check.mjs",
     "perf": "node tools/perf.mjs",
-    "stills": "node tools/stills.mjs",
-    "export": "node tools/export.mjs"
+    "card": "node tools/card.mjs",
+    "fit": "node tools/font/fit.mjs",
+    "font": "node tools/font/outlines.mjs | python3 tools/font/build.py public/type/skystone-elastic.woff2"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"
