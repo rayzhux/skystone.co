@@ -148,6 +148,8 @@ img, svg, canvas { display: block; }
   padding: .5em .7em .55em; border-radius: 3px; background: var(--paper); color: var(--ink); box-shadow: 0 4px 16px -4px rgb(4 8 20 / .5); opacity: 0; transition: opacity .6s;
 }
 .is-low .sun-tip { top: auto; bottom: calc(var(--r) + 20px); }
+.is-beside .sun-tip { top: 0; left: calc(var(--r) + 16px); transform: translateY(-50%); }
+.is-beside.is-left .sun-tip { left: auto; right: calc(var(--r) + 16px); }
 .settled .sun-tip { opacity: 1; }
 .settled .sun.is-known .sun-tip { opacity: 0; }
 
@@ -246,7 +248,8 @@ img, svg, canvas { display: block; }
 .sheet .btn { margin-top: 16px; background: var(--ink); border-color: var(--ink); color: #fff; }
 
 /* ------------------------------------------------------------------ the privacy page */
-.hero-short { height: 52vh; height: 52svh; min-height: 330px; }
+.hero-short { height: auto; min-height: max(52vh, 330px); min-height: max(52svh, 330px); padding: calc(var(--bar) + clamp(16px, 4.4vh, 56px)) var(--gutter) clamp(52px, 8vh, 90px); }
+.hero-short .hero-head { position: static; width: fit-content; max-width: 100%; }
 .hero-short h1 { font-size: clamp(2.7rem, 1.2rem + 6.2vw, 6.4rem); line-height: 1; letter-spacing: -.012em; }
 .hero-short .dated { margin-top: 1.2em; }
 .policy { padding-block: clamp(90px, 15vh, 160px) clamp(80px, 14vh, 150px); }
@@ -283,7 +286,6 @@ img, svg, canvas { display: block; }
 }
 @media (max-height: 560px) and (min-aspect-ratio: 1/1) {      /* a phone on its side */
   .hero, .process-pin { min-height: 0; }
-  .sun-tip, .is-low .sun-tip { top: 0; bottom: auto; left: calc(var(--r) + 14px); transform: translateY(-50%); }
   .process-wrap { padding-top: calc(var(--bar) + 14px); padding-bottom: 16px; }
   .process .display { font-size: 2rem; }
   .stages { width: min(24rem, 54%); }

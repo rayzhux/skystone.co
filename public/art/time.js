@@ -16,7 +16,7 @@ function worthwhile(date) {
 }
 
 export function createSky(date = new Date()) {
-  const sky = { date, hour: 0, stage: { horizon: 0.4, aspect: 1.6, tall: false, head: null }, sun4: [0, 0, 0.06, 1], moon4: [0, 0, 0.05, 0], pal: null, info: null };
+  const sky = { date, hour: 0, stage: { horizon: 0.4, aspect: 1.6, tall: false, head: null, name: 0 }, sun4: [0, 0, 0.06, 1], moon4: [0, 0, 0.05, 0], pal: null, info: null };
   const best = worthwhile(date);
 
   /**

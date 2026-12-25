@@ -23,9 +23,13 @@ export function bindPanel(art, signal) {
     sun.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
     sun.style.setProperty('--r', `${(b[2] * view.h).toFixed(1)}px`);
     sun.style.setProperty('--in', `${(Math.max(70, Math.min(view.w - 70, x)) - x).toFixed(1)}px`); // the tip stays on the screen
-    // the tip goes above a low sun, unless the headline is there
-    const h = sky.stage.head, r = b[2] * view.h;
-    sun.classList.toggle('is-low', y > view.h * 0.42 && (!h || x - 70 > h[0] * view.h + view.w / 2 || y - r - 62 > (1 - h[1]) * view.h));
+    // the tip hangs below the sun; where the name is in the way it goes above, and where the headline is too, beside
+    const { head: h, name } = sky.stage, r = b[2] * view.h;
+    const below = y + r + 56 < (1 - name) * view.h, above = !h || x - 70 > h[0] * view.h + view.w / 2 || y - r - 62 > (1 - h[1]) * view.h;
+    const beside = (view.h < 560 && view.w > view.h) || (!below && !above);
+    sun.classList.toggle('is-low', !below && !beside);
+    sun.classList.toggle('is-beside', beside);
+    sun.classList.toggle('is-left', beside && x + r + 160 > view.w);
     sun.style.opacity = up;
     sun.style.visibility = up > 0 ? 'visible' : 'hidden';
   }

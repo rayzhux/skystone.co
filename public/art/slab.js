@@ -115,7 +115,7 @@ export function createSlab(ctx, zone) {
       u.uQuiet = q ? [q.x0, q.y0 + ground, q.x1, q.y1 + ground] : [0, 0, 0, 0];
       u.uGlow = tall ? 1.75 : 1;
       u.uBar = 1 - (view.w < 620 ? 54 : 60) / view.h;
-      ctx.sky.stage = { horizon: u.uHorizon, aspect: a, tall, head: q ? [q.x1, q.y0 + ground] : null };
+      ctx.sky.stage = { horizon: u.uHorizon, aspect: a, tall, head: q ? [q.x1, q.y0 + ground] : null, name: named ? u.uWordBox[1] + u.uWordBox[3] : 0 };
     },
     step(dt) {
       // with nobody touching it, a slow hand passes through the stone now and then: the sky first, then the name
