@@ -3,7 +3,7 @@
 import { Word } from '../word.js';
 import { Line } from '../line.js';
 import { pluck } from '../pointer.js';
-import { clamp, lerp, range, smooth, inOut, outCubic, Spring } from '../math.js';
+import { clamp, lerp, range, smooth, inOut, outCubic, Spring, alpha } from '../math.js';
 
 const IN = 0.45, EACH = 0.62, OUT = 0.7; // screens: arriving, one face to the next, and the dot taking over the window
 export const LENGTH = IN + EACH * 4.5 + OUT;
@@ -73,7 +73,9 @@ export function clients(k) {
           w.step(dt);
           w.layout(M, W - M, G);
           const front = Math.pow(Math.max(0, Math.cos(clamp(mid * 1.02, -1.57, 1.57))), 1.5);
-          w.draw(stage, () => y0, () => y1, front * lerp(0.2, 1, arrive), INK.stone, { hair: 1.6, warp });
+          // seen edge-on a row is only a tangle of hairlines, so it is let go before that
+          const seen = 1 - smooth(range(Math.abs(mid), 1.08, 1.36));
+          if (seen > 0.01) w.draw(stage, () => y0, () => y1, front * lerp(0.2, 1, arrive), alpha(INK.stone, seen), { hair: 1.6, warp });
         });
       });
 

@@ -450,8 +450,12 @@ button, input { font: inherit; color: inherit; }
 }
 
 @media print {
-  .nav, .wipe, .stage, .hint, .compose-row, .nav-sound { display: none !important; }
-  .scene { height: auto !important; min-height: 0; break-inside: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { background: none; }
+  .skip, .nav, .wipe, .stage, .hint, .again, .compose-row input, .btn-line, .copy-status { display: none !important; }
+  .scene { height: auto !important; min-height: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .slide { opacity: 1 !important; transform: none !important; }
-  .svc, .stages li, .client-list li { break-inside: avoid; }
+  .giant, .facts, .svc, .stages li, .client-list li, .contact, .footer { break-inside: avoid; }
+  h2.giant, h3.giant { break-after: avoid; }
+  /* on paper the address is what counts, not the button around it */
+  .btn { height: auto; padding: 0; border: 0; background: none; color: inherit; }
 }

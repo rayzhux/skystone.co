@@ -45,11 +45,19 @@ export class Dot {
     this.on = null;
   }
 
+  /** In the air: nothing acts on it but gravity. */
+  fall(g, dt) {
+    this.x += this.vx * dt;
+    this.y += (this.vy + (g * dt) / 2) * dt;
+    this.vy += g * dt;
+  }
+
   /**
    * Falls onto an elastic line, sinks in, is thrown back up, and rolls to where the line is lowest.
-   * home: where it drifts back to; g: gravity in px/s²; stiff: the line's push on the dot, per unit of mass.
+   * home: where it drifts back to, how hard (pull) and how soon it settles there (drag); g: gravity in px/s²; stiff: the
+   * line's push on the dot, per unit of mass; ceil: it is never thrown higher than this.
    */
-  ride(line, dt, { g, home, min, max, pull = 0.9, stiff = 210 }) {
+  ride(line, dt, { g, home, min, max, pull = 0.9, drag = 0.9, stiff = 210, ceil = -1e9 }) {
     const n = Math.max(1, Math.ceil(dt / 0.004)), d = dt / n;
     const loss = 5.2;
     for (let i = 0; i < n; i++) {
@@ -66,8 +74,9 @@ export class Dot {
         if (depth < 0 && this.vy < -60) this.on = null;
         this.vx += g * 0.75 * line.slope(this.x, 90) * d;
         this.vx += (home - this.x) * pull * d;
-        this.vx *= Math.exp(-0.9 * d);
+        this.vx *= Math.exp(-drag * d);
       }
+      if (this.vy < 0) this.vy = Math.max(this.vy, -Math.sqrt(2 * g * Math.max(0, this.y - this.r - ceil)));
       this.x += this.vx * d;
       this.y += this.vy * d;
       if (this.x < min) { this.x = min; this.vx = Math.abs(this.vx) * 0.6; }

@@ -43,8 +43,9 @@ To change or add a letter, edit the table `G` in `glyphs.js`, then run `npm run 
 
 `Line` is a string of 96 points with a wave equation, stepped fast enough to be stable at any frame rate.
 `hit(x, velocity)` knocks it, `pluck()` in `pointer.js` lets the pointer catch, pull and release it, and `push` moves all
-of it when the page is scrolled hard. `Dot.ride(line, …)` falls on a line, sinks in, is thrown back and rolls to the
-lowest point.
+of it when the page is scrolled hard. `Dot.ride(line, …)` falls on a line, sinks in, is thrown back
+(no higher than `ceil`) and rolls towards `home`. `leap()` throws it so that it comes down in a given place at a given time,
+and `fall()` is the flight.
 
 ## Scenes
 

@@ -21,8 +21,8 @@ export const INK = {
 const SCRIPT = [
   { name: 'hero', in: 'top', make: hero, len: 1.35 },
   { name: 'headline', in: 'practice', make: headline, len: 1.75 },
-  { name: 'lede', in: 'practice', make: lede, len: 1.5 },
-  { name: 'terms', in: 'practice', make: terms, len: 0.75 },
+  { name: 'lede', in: 'practice', make: lede, len: 1.6 },
+  { name: 'terms', in: 'practice', make: terms, len: 1.25 },
   { name: 'facts', in: 'practice', make: facts, len: 1.1 },
   { name: 'services', in: 'services', make: services, len: SERVICES },
   { name: 'process', in: 'process', make: process, len: PROCESS },

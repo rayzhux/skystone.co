@@ -151,7 +151,7 @@ export function lede(k) {
       const { W, H } = k;
       stage.rect(0, 0, W, k.VH, INK.paper);
       k.ink(INK.stone, INK.paper);
-      const read = range(p, 0.0, 0.84), n = words.length, f = read * n, i = Math.min(n - 1, Math.floor(f)), q = f - Math.floor(f);
+      const read = range(p, 0.0, 0.8), n = words.length, f = read * n, i = Math.min(n - 1, Math.floor(f)), q = f - Math.floor(f);
       const done = read >= 1;
 
       words.forEach((w, j) => {
@@ -180,37 +180,133 @@ export function lede(k) {
       if (k.snap) dot.size.set(rad);
       dot.at(x, y, dt);
 
-      const out = step(p, 0.9, 1);
+      const out = step(p, 0.91, 1);
       k.show(el, 1 - out, 0, -out * H * 0.1);
     },
   };
 }
 
 // ---------------------------------------------------------------- how the work is done
+// "It ends when the work is done, not when the report is filed." So FILED stands on the line, as thin as paper, until the
+// dot comes down on it. DONE comes up in its place, and the dot is its full stop.
 export function terms(k) {
   const { stage, pointer, dot, INK, $ } = k;
-  const el = $('.terms'), rule = new Line({ period: 0.4, damping: 2.6 });
-  let y = 0;
+  const el = $('.terms'), rule = new Line({ period: 0.4, damping: 2.6 }), lid = new Line({ period: 0.36, damping: 3 });
+  const filed = new Word('FILED'), done = new Word('DONE●');
+  const paper = new Spring(0, 1.9, 0.62), stone = new Spring(0, 1.7, 0.44); // how tall each of them stands
+  const FILED = 0, UP = 1, DOWN = 2, DONE = 3; // the dot rolls on the word, jumps, comes down through it, and stops
+  let y = 0, act = FILED, air = 0, letter = 0; // letter: which one it is on, F or E
   const g = () => 3000 * (k.H / 900), r = () => clamp(k.H * 0.024, 11, 22);
 
   return {
     size() { y = Math.round(el.offsetTop - clamp(k.H * 0.06, 26, 60)); },
-    enter() { rule.place(y, k.W).flat(); dot.leap(k.W * (k.portrait ? 0.78 : 0.5), y - r(), g(), 0.62); },
+
+    enter(dir) {
+      rule.flat();
+      lid.flat();
+      paper.set(0);
+      stone.set(0);
+      act = dir < 0 ? DONE : FILED;
+      air = 0;
+      letter = 0;
+      if (dir > 0) dot.leap(k.W * 0.12, y - (y - k.N) * 0.6, g(), 0.5);
+    },
+
     frame(p, dt) {
-      const { W, H, pad, now } = k;
+      const { W, H, N, M, G, R, pad, now } = k;
       stage.rect(0, 0, W, k.VH, INK.paper);
       k.ink(INK.stone, INK.paper);
-      const on = step(p, 0.0, 0.16), out = step(p, 0.88, 1);
-      rule.place(y, W);
-      rule.push = clamp(-k.jolt * 0.3, -7000, 7000);
+      const on = step(p, 0, 0.1), out = step(p, 0.88, 1), rad = r();
+      const foot = lerp(y, k.marks.facts, out); // in the end the line goes to where the next letters come from
+      const thin = Math.max(20, y - N - rad * 3.2), full = Math.max(20, foot - N - R);
+
+      rule.place(foot, W);
+      rule.push = lid.push = clamp(-k.jolt * 0.3, -7000, 7000);
       const s = pluck(rule, pointer, { max: H * 0.09, now });
       if (s) k.sound?.pluck(4, s / (H * 0.09), pointer.x / W);
-      dot.size.to = r();
-      if (k.snap) { dot.x = W * 0.5; dot.y = y - r(); dot.vx = dot.vy = 0; dot.size.set(r()); }
-      dot.ride(rule, dt, { g: g(), home: W * (k.portrait ? 0.78 : lerp(0.3, 0.7, p)), min: pad + dot.r, max: W - pad - dot.r });
+
+      // ---- which word it is
+      const over = p > (act === FILED ? 0.42 : 0.36);
+      if (k.snap) {
+        act = over ? DONE : FILED;
+        air = 0;
+        paper.set(over ? 0 : thin * on);
+        stone.set(over ? full * (1 - out) : 0);
+        rule.flat();
+        lid.flat();
+      } else if (!over) {
+        // scrolling back: the report stands up again, and the dot jumps clear of it
+        if (act !== FILED) { act = FILED; letter = 3; dot.leap(filed.x[3] + filed.wd[3] / 2, foot - thin - rad, g(), 0.6); }
+      } else if (act === FILED) { act = UP; dot.on = null; dot.vy = -Math.sqrt(2 * g() * rad * 3.4); }
+
+      if (act === DOWN) {
+        // the dot takes the word down with it: first where it lands, then all of it
+        const q = clamp((dot.y + dot.r - (foot - thin)) / thin);
+        paper.set(thin * (1 - q * lerp(0.45, 1, q)));
+        lid.place(foot - paper.x, W);
+        lid.hold(dot.x, dot.y + dot.r - lid.y);
+      } else {
+        if (!k.snap) { paper.step(dt, act === DONE ? 0 : thin * on); stone.step(dt, act === DONE ? full * (1 - out) : 0); }
+        if (act !== DONE && stone.x < 0) stone.set(0);
+        lid.place(foot - (act === DONE ? Math.max(0, stone.x) : paper.x), W);
+      }
+
+      // springing up, the letters stop just short of the navigation
+      const near = pointer.active && pointer.y > lid.y && pointer.y < foot, feet = (x) => rule.at(x) - R * 0.5;
+      const top = (x) => { const t = Math.min(lid.at(x), feet(x) - 1), o = N - t; return o > 0 ? N - Math.tanh(o / 60) * N * 0.3 : t; };
+      if (near && act !== DONE) filed.lean(pointer.x, 0.8, W * 0.12); else filed.rest();
+      filed.step(dt);
+      filed.layout(M, W - M, G);
+      if (act !== DONE && paper.x > 12) {
+        filed.draw(stage, top, feet, 0, INK.stone, { hair: clamp(Math.min(W, H * 1.4) * 0.0026, 1.8, 4.5) });
+      }
+      done.rest();
+      if (near && act === DONE) done.lean(pointer.x, 0.6, W * 0.12);
+      done.step(dt);
+      done.layout(M, W - M, G);
+      if (stone.x > 8) done.draw(stage, act === DONE ? top : (x) => feet(x) - stone.x, feet, 1, INK.stone);
+
+      // ---- the dot
+      const i = done.chars.length - 1, stop = Math.min(done.wd[i] * 0.5, done.unit * 0.24, full * 0.42);
+      const last = { x: done.x[i] + done.wd[i] / 2, y: feet(done.x[i]) - stop };
+      if (act === FILED) {
+        dot.size.to = rad;
+        const q = p > 0.24 ? 3 : 0, home = filed.x[q] + filed.wd[q] / 2;
+        if (q !== letter) { letter = q; if (!k.snap) dot.leap(home, lid.y - rad, g(), 0.55); }
+        if (k.snap) { dot.x = home; dot.y = lid.y - rad; dot.vx = dot.vy = 0; dot.size.set(rad); }
+        const flying = !dot.on;
+        dot.ride(lid, dt, { g: g(), home, min: pad + dot.r, max: W - pad - dot.r, pull: 9, drag: 4, ceil: rad * 0.5 });
+        if (flying && dot.on) dot.vx *= 0.3; // it lands where it meant to, and stays there
+      } else if (act === UP) {
+        dot.vx *= Math.exp(-5 * dt);
+        dot.fall(g(), dt);
+        if (dot.vy > 0 && dot.y + dot.r > lid.at(dot.x)) act = DOWN;
+      } else if (act === DOWN) {
+        dot.vx *= Math.exp(-5 * dt);
+        dot.fall(g() * 3.4, dt);
+        if (dot.y + dot.r > foot) {
+          act = DONE;
+          dot.y = foot - dot.r;
+          dot.squash.v += 7;
+          rule.hit(dot.x, dot.vy * 0.55, 0.05);
+          k.sound?.land(0.9);
+          paper.set(0);
+          stone.set(0);
+          lid.flat().hit(dot.x, -H * 3.4, 0.09); // the letters nearest to it come up first
+          air = 0.6;
+          dot.leap(last.x, last.y, g(), air);
+        }
+      } else {
+        const small = lerp(stop, k.marks.factsDot, out);
+        dot.size.to = small;
+        if (k.snap) { dot.x = last.x; dot.y = last.y; dot.vx = dot.vy = 0; dot.size.set(small); }
+        if (air > 0) { air -= dt; dot.fall(g(), dt); } else dot.follow(last.x, feet(last.x) - dot.r, dt, 5, 0.6);
+      }
       rule.step(dt);
-      stage.rule(rule.at, lerp(W / 2, pad, on), lerp(W / 2, W - pad, on), clamp(W * 0.0018, 1.6, 2.6), alpha(INK.stone, 1 - out));
-      k.show(el, on * (1 - out), 0, (1 - outCubic(on)) * 60 - out * H * 0.06);
+      lid.step(dt);
+      stage.rule(rule.at, lerp(W / 2, pad, on), lerp(W / 2, W - pad, on), clamp(W * 0.0018, 1.6, 2.6), alpha(INK.stone, 1 - range(p, 0.97, 1)));
+      const read = 1 - step(p, 0.84, 0.91);
+      k.show(el, on * read, 0, (1 - outCubic(on)) * 60);
     },
   };
 }
@@ -227,7 +323,11 @@ export function facts(k) {
   let label = 60;
 
   return {
-    size() { label = Math.max(r() * 2.6, Math.max(...items.map((i) => i.offsetHeight)) + clamp(k.H * 0.03, 14, 30)); },
+    size() {
+      label = Math.max(r() * 2.6, Math.max(...items.map((i) => i.offsetHeight)) + clamp(k.H * 0.03, 14, 30));
+      k.marks.facts = k.portrait || k.W < 860 ? k.N + r() : k.H - k.M - label;
+      k.marks.factsDot = r();
+    },
     enter(dir) { if (dir < 0) dot.y = Math.min(dot.y, k.H * 0.3); },
     frame(p, dt) {
       const { W, H, N, M, G, R, now } = k, stacked = k.portrait || W < 860;
@@ -256,7 +356,7 @@ export function facts(k) {
         const c = cells[pick], dx = (c.x0 ?? W / 2) + ((c.x1 ?? W / 2) - (c.x0 ?? W / 2)) / 2;
         dot.size.to = r();
         if (k.snap) { dot.x = dx; dot.y = roof - r(); dot.vx = dot.vy = 0; dot.size.set(r()); }
-        if (away < 0.02) dot.ride(lid, dt, { g: g(), home: dx, min: k.pad + dot.r, max: W - k.pad - dot.r, pull: 7 });
+        if (away < 0.02) dot.ride(lid, dt, { g: g(), home: dx, min: k.pad + dot.r, max: W - k.pad - dot.r, pull: 14, drag: 4, ceil: r() * 0.5 });
         else dot.follow(W * 0.5, lerp(roof, H * 0.35, away), dt, 3, 0.8);
         lid.step(dt);
         cells.forEach((q, i) => {

@@ -72,7 +72,7 @@ mixes the colours from it: blue at noon, orange and rose at dusk, stars at night
 | Section | What happens |
 | --- | --- |
 | **Opening** | A question mark is written, unrolls into a horizon, and its dot lands on it. *Sky* rises above the line in hairlines, *Stone* drops below it. The horizon can be pulled. |
-| **Practice** | *Clear advice. Carried through.* in four rows that breathe. The dot reads the lede out, word by word. Four facts, whose weight follows the dot. |
+| **Practice** | *Clear advice. Carried through.* in four rows that breathe. The dot reads the lede out, word by word. The work *ends when the work is done, not when the report is filed*: the dot flattens FILED, as thin as paper, and DONE comes up with the dot as its full stop. Four facts, whose weight follows the dot. |
 | **Services** | *Five disciplines. One standard.* over an index of five strata. Each opens in turn, and its two words act it out: Advisory climbs, Consulting is untangled, Programme and Management fall into step, Implementation is checked letter by letter, and Insights comes out of the noise. |
 | **Process** | The O of *long horizons* stretches until the window is inside it. The sun comes up in there, and the four stages stand along the way. |
 | **Clients** | A drum of names rolls up out of the ground. The one facing you is heavy. At the end the dot swells until it is the page. |
