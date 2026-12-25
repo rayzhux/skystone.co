@@ -47,11 +47,11 @@ export class Dot {
 
   /**
    * Falls onto an elastic line, sinks in, is thrown back up, and rolls to where the line is lowest.
-   * home: where it drifts back to; g: gravity in px/s².
+   * home: where it drifts back to; g: gravity in px/s²; stiff: the line's push on the dot, per unit of mass.
    */
-  ride(line, dt, { g, home, min, max, pull = 0.9 }) {
+  ride(line, dt, { g, home, min, max, pull = 0.9, stiff = 210 }) {
     const n = Math.max(1, Math.ceil(dt / 0.004)), d = dt / n;
-    const stiff = 210, loss = 5.2; // the line's push on the dot, per unit of mass
+    const loss = 5.2;
     for (let i = 0; i < n; i++) {
       const rest = line.y, depth = this.y + this.r - rest;
       const under = this.on ? depth : this.y + this.r - line.at(this.x);

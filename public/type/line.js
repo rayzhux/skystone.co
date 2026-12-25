@@ -58,10 +58,10 @@ export class Line {
 
   flat() { this.u.fill(0); this.v.fill(0); this.held.length = 0; return this; }
 
-  /** How much the line is moving, for deciding when the stage can rest. */
-  get energy() {
+  /** The fastest that any of it is moving, px/s: for deciding when a stage can rest. */
+  get shake() {
     let e = 0;
-    for (let i = 0; i <= N; i += 4) e += Math.abs(this.v[i]) * 0.02 + Math.abs(this.u[i]);
+    for (let i = 0; i <= N; i += 3) e = Math.max(e, Math.abs(this.v[i]));
     return e;
   }
 }

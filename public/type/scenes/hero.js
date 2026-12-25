@@ -43,8 +43,9 @@ export function hero(k) {
     // a visitor who scrolls or presses is not made to wait
     t += dt * (k.S > 4 || pointer.down ? 3 : 1);
     const { W, H, sky: c } = k;
-    const box = Math.min(H * 0.47, W * 0.72), L = box / (unit.y1 - unit.y0), thick = box * 0.105;
-    const cx = W * 0.5 - ((unit.x0 + unit.x1) / 2) * L, cy = H * 0.525 - box * 0.6 - unit.y0 * L;
+    // it stands in the middle of the window, but never on the copy
+    const box = Math.min(H * 0.47, W * 0.72, (H * 0.95 - top) / 1.53), L = box / (unit.y1 - unit.y0), thick = box * 0.105;
+    const cx = W * 0.5 - ((unit.x0 + unit.x1) / 2) * L, cy = Math.max(H * 0.525 - box * 0.6, top + thick) - unit.y0 * L;
     const r0 = thick * 1.3, dx = cx + unit.ex * L, dy = cy + unit.ey * L + r0 * 2.1;
 
     if (t < 0.72) { dot.size.set(t < 0.52 ? 0 : r0 * outBack(range(t, 0.52, 0.72), 2.2)); dot.x = dx; dot.y = dy; dot.vx = dot.vy = 0; }

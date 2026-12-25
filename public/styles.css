@@ -29,8 +29,8 @@
   --on: var(--sky-ink); /* ink of the navigation */
   --stop: var(--sun); /* the full stop in the wordmark */
 
-  --pad: clamp(18px, 2.4vw, 40px);
-  --nav: 68px;
+  --pad: max(clamp(18px, 2.4vw, 40px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
+  --nav: calc(68px + env(safe-area-inset-top, 0px));
   --elastic: 'Skystone Elastic', 'Arial Black', 'Helvetica Neue', sans-serif;
   --serif: 'Newsreader', 'Iowan Old Style', Georgia, serif;
   --sans: 'Geist', 'Helvetica Neue', Arial, sans-serif;
@@ -49,6 +49,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   overflow-x: clip;
 }
+html:not(.live) body { padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px); }
 h1, h2, h3, p, ol, ul, dl, dd { margin: 0; }
 ol, ul { padding: 0; list-style: none; }
 a { color: inherit; }
@@ -86,7 +87,7 @@ button, input { font: inherit; color: inherit; }
   align-items: center;
   gap: clamp(16px, 2vw, 30px);
   height: var(--nav);
-  padding: 0 var(--pad);
+  padding: env(safe-area-inset-top, 0px) var(--pad) 0;
   color: var(--on);
   font: 500 clamp(15px, .3vw + 10.8px, 21px)/1 var(--sans);
   letter-spacing: -.01em;
@@ -120,7 +121,7 @@ button, input { font: inherit; color: inherit; }
 .nav-menu { display: none; }
 
 @media (max-width: 860px) {
-  :root { --nav: 60px; }
+  :root { --nav: calc(60px + env(safe-area-inset-top, 0px)); }
   .js .nav-cta { display: none; }
   .js .nav-menu { display: block; padding: 12px 0 12px 10px; }
   html:not(.js) .nav { position: static; height: auto; flex-wrap: wrap; padding-block: 8px; color: var(--stone); }
@@ -407,8 +408,8 @@ button, input { font: inherit; color: inherit; }
   .live .client-list .slide { left: var(--pad); right: var(--pad); top: auto; bottom: clamp(30px, 7vh, 84px); max-width: 21em; font-size: clamp(21px, min(3vw, 5vh), 56px); line-height: 1.12; }
 
   .live .contact-panel, .live .footer-panel { left: var(--pad); right: var(--pad); top: auto; bottom: max(24px, env(safe-area-inset-bottom)); }
-  .live .contact-panel { display: grid; }
-  .live .copy-status { position: absolute; left: 26px; bottom: 100%; margin: 0; min-height: 0; }
+  .live .contact-panel { display: grid; bottom: max(8px, env(safe-area-inset-bottom)); } /* its last line is for messages, and mostly empty */
+  .live .copy-status { margin: 7px 0 0 28px; }
   .live .footer-panel { color: var(--paper); }
   /* the last full stop is also the way back to the first question */
   .live .again { display: block; width: 88px; height: 88px; margin: -44px 0 0 -44px; border-radius: 50%; }
@@ -421,7 +422,7 @@ button, input { font: inherit; color: inherit; }
   .live .inner-footer .giant { position: static; width: auto; height: auto; padding: 0 1.25cqw; clip-path: none; font-size: calc(var(--fs) * 1cqw); }
   .live body.missing .stage { z-index: 0; height: 100vh; height: 100lvh; }
   .live .missing main { display: flex; min-height: 100svh; padding-top: var(--nav); background: none; }
-  .live .four { visibility: hidden; }
+  .live .four { display: none; }
   .live .missing-copy { position: relative; border-color: transparent; background: none; }
 
   @media (max-width: 700px) { .live .inner-footer .giant { font-size: calc(var(--fp) * 1cqw); } }
@@ -436,7 +437,7 @@ button, input { font: inherit; color: inherit; }
   }
   @media (max-width: 760px) {
     .live .contact-panel, .live .footer-panel { display: block; bottom: max(16px, env(safe-area-inset-bottom)); }
-    .live .copy-status { position: static; margin-top: 8px; }
+    .live .copy-status { margin: 8px 0 0; }
     .live .compose label { display: block; font-size: clamp(16px, 2.2vh, 20px); }
     .live .footer-panel { font-size: 13px; line-height: 1.4; }
   }

@@ -31,7 +31,7 @@ function run(canvas, options, make) {
     pointer.frame(dt, now);
     if (pointer.active || k.y !== scrollY) awake = now + 2500;
     k.y = scrollY;
-    if (now > awake && k.drawn) return; // nothing moves: rest
+    if (now > awake && k.drawn && !scene.moving()) return; // rest
     stage.begin();
     scene.frame(dt);
     stage.end();
@@ -45,6 +45,8 @@ function run(canvas, options, make) {
   window.__inner = k;
 }
 
+const stirred = (dot, ...lines) => Math.hypot(dot.vx, dot.vy) > 3 || lines.some((l) => l.shake > 3);
+
 // ---------------------------------------------------------------- a heading that gives way to the text
 function heading(k) {
   const { stage, pointer } = k;
@@ -53,6 +55,7 @@ function heading(k) {
   let full = 400, on = false;
   return {
     size() { full = $('.banner').offsetHeight; },
+    moving() { return stirred(dot, ...lines); },
     frame(dt) {
       const { W, N, M, G, R, now } = k, y = window.scrollY, h = Math.max(N + 6, full - y);
       open.step(dt, 1);
@@ -91,6 +94,7 @@ function missing(k) {
   let ground = 500, hold = null;
   return {
     size() { ground = Math.round($('.missing-copy').offsetTop - clamp(k.H * 0.05, 22, 56)); },
+    moving() { return stirred(dot, line); },
     frame(dt) {
       const { W, H, N, M, now } = k, tall = ground - N - M, g = 3000 * (H / 900);
       const r = Math.min(tall * 0.4, W * 0.15), side = (W - 2 * M - r * 2 - W * 0.05) / 2;
@@ -101,20 +105,21 @@ function missing(k) {
       if (pointer.pressed && Math.hypot(pointer.x - dot.x, pointer.y - dot.y) < r) hold = { x: dot.x - pointer.x, y: dot.y - pointer.y };
       if (!pointer.down || !pointer.live) hold = null;
       if (hold) dot.follow(pointer.x + hold.x, pointer.y + hold.y, dt, 6, 0.8);
-      else dot.ride(line, dt, { g, home: W * 0.5, min: -1e6, max: 1e6, pull: 5 });
+      else dot.ride(line, dt, { g, home: W * 0.5, min: -1e6, max: 1e6, pull: 5, stiff: 210 * clamp(900 / W, 1, 2.6) });
       if (dot.x < -r * 1.5 || dot.x > W + r * 1.5) { dot.x = W * 0.5; dot.y = -r * 2; dot.vx = dot.vy = 0; dot.on = null; }
       dot.size.to = r;
       if (!hold) pluck(line, pointer, { max: H * 0.1, now });
       line.step(dt);
       dot.step(dt);
       stage.rect(0, 0, W, H + 2, INK.sky);
-      stage.field(line.at, () => H + 2, 0, W, INK.sand, 96);
       fours.forEach((w, i) => {
-        // each fills the space the zero leaves it, up to a point
-        const room = Math.min(side * 1.7, (i ? W - M - dot.x : dot.x - M) - r - W * 0.018);
-        w.layout(i ? W - M - room : M, i ? W - M : M + room, 0);
-        if (room > 20) w.draw(stage, (x) => line.at(x) - tall * Math.max(0, up.x), (x) => line.at(x), 0.96, INK.stone, { hair: 2 });
+        // each fills the space the zero leaves it, up to a point, and leans with the ground under it
+        const room = Math.min(side * 1.7, (i ? W - M - dot.x : dot.x - M) - r - W * 0.018), x0 = i ? W - M - room : M;
+        const a = line.at(x0 + room * 0.1), b = line.at(x0 + room * 0.9), low = (x) => lerp(a, b, (x - x0) / room);
+        w.layout(x0, x0 + room, 0);
+        if (room > 20) w.draw(stage, (x) => low(x) - tall * Math.max(0, up.x), (x) => low(x) + 2, 0.96, INK.stone, { hair: 2 });
       });
+      stage.field(line.at, () => H + 2, 0, W, INK.sand, 96);
       dot.draw(stage, INK.sun);
       stage.rule(line.at, 0, W, 2, INK.stone);
     },

@@ -105,11 +105,12 @@ function start() {
     k.H = window.innerHeight;
     k.VH = Math.max(probe.height, k.H); // the tall viewport: phones keep one length of scroll while their bars move
     k.portrait = k.W / k.H < 0.86;
-    k.N = $('.nav').offsetHeight;
+    const nav = $('.nav');
+    k.N = nav.offsetHeight;
     k.M = clamp(k.W * 0.0125, 10, 22);
     k.G = clamp(k.W * 0.0062, 3, 11);
     k.R = clamp(k.W * 0.0085, 6, 14);
-    k.pad = parseFloat(getComputedStyle(root).getPropertyValue('--pad')) || 24;
+    k.pad = parseFloat(getComputedStyle(nav).paddingLeft);
     let y = 0;
     const heights = new Map();
     for (const s of scenes) {

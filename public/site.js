@@ -59,10 +59,10 @@ function visit(hash, push = true) {
 document.addEventListener('click', (e) => {
   const a = e.target.closest?.('a[href]');
   if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target === '_blank' || a.hasAttribute('download')) return;
-  const url = new URL(a.href, location.href);
-  if (url.origin !== location.origin || url.protocol === 'mailto:') return;
+  const url = new URL(a.href), page = new URL(location.href), inside = a.getAttribute('href').startsWith('#');
+  if (!inside && (url.origin !== page.origin || !/^https?:$/.test(url.protocol))) return;
   const x = e.clientX || innerWidth / 2;
-  const same = url.pathname === location.pathname || (a.getAttribute('href') || '').startsWith('#');
+  const same = inside || url.pathname === page.pathname;
   if (same && url.hash) {
     if (!live()) { menu(false); return; }
     e.preventDefault();
