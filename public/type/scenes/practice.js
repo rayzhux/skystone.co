@@ -1,0 +1,286 @@
+// The practice: a headline in four elastic rows, a paragraph read out by the dot, how the firm works, and four facts.
+import { Word } from '../word.js';
+import { Line } from '../line.js';
+import { pluck } from '../pointer.js';
+import { clamp, lerp, step, range, smooth, outCubic, Spring, alpha } from '../math.js';
+
+// ---------------------------------------------------------------- Clear advice. Carried through.
+export function headline(k) {
+  const { stage, pointer, dot, INK, $ } = k;
+  const rows = ['CLEAR', 'ADVICE●', 'CARRIED', 'THROUGH●'].map((t) => ({ word: new Word(t), h: new Spring(0, 2.1, 0.62) }));
+  const lines = rows.map(() => new Line({ period: 0.42, damping: 3 })); // lines[i] is the bottom of row i
+  const lede = $('.lede');
+
+  const area = () => k.H - k.N - k.M;
+  const share = (i, p) => {
+    const four = step(p, 0.24, 0.44), gone = step(p, 0.66 + i * 0.035, 0.82 + i * 0.045);
+    return (i < 2 ? lerp(0.5, 0.25, four) : lerp(0, 0.25, four)) * (1 - gone);
+  };
+
+  return {
+    size() {
+      // where the first sentence ends, for the dot that is on its way here
+      const a = area(), w = rows[1].word.rest() || rows[1].word;
+      rows[1].word.f.fill(1);
+      w?.layout?.(k.M, k.W - k.M, k.G);
+      const u = rows[1].word, i = u.chars.length - 1, r = Math.min(u.wd[i] * 0.5, u.unit * 0.24);
+      k.marks.advice = { x: u.x[i] + u.wd[i] / 2, y: k.N + a - r, r };
+    },
+
+    enter(dir) {
+      if (dir < 0) rows.forEach((r, i) => r.h.set(0 * i));
+      else rows.forEach((r, i) => r.h.set(area() * share(i, 0)));
+    },
+
+    frame(p, dt) {
+      const { W, H, N, M, G, R, now } = k;
+      const shut = 1 - step(p, 0.0, 0.2);
+      stage.rect(0, 0, W, k.VH, INK.paper);
+      k.ink(shut > 0.55 ? INK.paper : INK.stone);
+      k.dotInk = INK.sun;
+
+      const a = area(), near = pointer.active;
+      let y = N;
+      rows.forEach((r, i) => {
+        const to = a * share(i, p);
+        if (k.snap) r.h.set(to); else r.h.step(dt, to);
+        y += Math.max(0, r.h.x);
+        const L = lines[i];
+        L.place(y, W);
+        if (k.snap) L.flat();
+        L.push = clamp(-k.jolt * 0.3, -7000, 7000);
+        if (i < 3 && r.h.x > 40 && rows[i + 1].h.x > 40 && shut < 0.1) {
+          const s = pluck(L, pointer, { max: Math.min(H * 0.08, r.h.x * 0.4), now });
+          if (s) k.sound?.pluck(i + 1, s / (H * 0.08), pointer.x / W);
+        }
+      });
+
+      // the dot hops from the first full stop to the second, and leaves a printed one behind
+      const hop = range(p, 0.3, 0.46), e = smooth(hop), A = rows[1].word.dot, B = rows[3].word.dot;
+
+      let top = () => N, half = R / 2;
+      rows.forEach((r, i) => {
+        const L = lines[i], h = r.h.x;
+        const above = i ? lines[i - 1] : null;
+        top = above ? (x) => above.at(x) + half : () => N;
+        const low = (x) => L.at(x) - half * (1 - shut);
+        if (near && pointer.y > (above ? above.y : N) && pointer.y < L.y) r.word.lean(pointer.x, 0.8, W * 0.12);
+        else r.word.rest();
+        r.word.step(dt);
+        r.word.layout(M, W - M, G);
+        if (h > 6) {
+          r.word.draw(stage, top, low, clamp(0.94 + 0.06 * Math.sin(i)), INK.stone, { solid: shut, gap: G + R, hair: 2 });
+        }
+      });
+      if (shut > 0.02) {
+        // the strip under the navigation and the space after the last letter close with the words
+        stage.rect(0, 0, W, N * step(shut, 0.25, 0.7), INK.stone);
+        stage.rect(lerp(W, A.x - A.w, step(shut, 0.2, 0.75)), lines[0].y - R, W, k.VH, INK.stone);
+      }
+      if (shut > 0.97) stage.rect(0, 0, W, k.VH, alpha(INK.stone, range(shut, 0.97, 1)));
+
+      if (hop > 0.02 && rows[1].h.x > 8) stage.disc(A.x, A.y, A.r * outCubic(range(hop, 0.02, 0.3)), A.r * outCubic(range(hop, 0.02, 0.3)), INK.stone);
+
+      // out of the last row, and down to the first word of the paragraph
+      const off = range(p, 0.74, 1), first = k.marks.lede || { x: W * 0.3, y: H * 0.4, r: 14 };
+      let x, z, r;
+      if (off > 0) {
+        x = lerp(B.x, first.x, smooth(off)); z = lerp(Math.min(B.y, H - B.r - M), first.y, off * off) - Math.sin(off * Math.PI) * H * 0.1; r = lerp(B.r, first.r, off);
+      } else {
+        x = lerp(A.x, B.x, e); z = lerp(A.y, B.y, e) - Math.sin(e * Math.PI) * H * 0.16; r = lerp(A.r || k.marks.advice.r, B.r || A.r, e);
+      }
+      dot.size.to = r;
+      if (k.snap) { dot.x = x; dot.y = z; dot.size.set(r); }
+      dot.follow(x, z, dt, 4.6, 0.72);
+      lines.forEach((L) => L.step(dt));
+
+      k.show(lede, step(p, 0.84, 1), 0, (1 - outCubic(range(p, 0.82, 1))) * H * 0.14);
+    },
+  };
+}
+
+// ---------------------------------------------------------------- the paragraph, read out by the dot
+export function lede(k) {
+  const { stage, dot, INK, $ } = k;
+  const el = $('.lede');
+  const text = el.textContent.trim();
+  // every word on its own, so each can take the weight of the dot; the sentence stays whole for screen readers
+  el.setAttribute('aria-label', text);
+  el.setAttribute('role', 'paragraph');
+  el.textContent = '';
+  const words = text.split(/\s+/).map((w, i) => {
+    const s = document.createElement('span');
+    s.setAttribute('aria-hidden', 'true');
+    s.className = 'lw';
+    s.textContent = w;
+    if (i) el.append(' ');
+    el.append(s);
+    return { el: s, w, x: 0, y: 0, press: 0, v: 0, lit: null };
+  });
+  let r = 14, size = 60;
+
+  return {
+    size() {
+      size = parseFloat(getComputedStyle(el).fontSize);
+      r = clamp(size * 0.2, 7, 17);
+      const was = el.style.transform;
+      el.style.transform = 'none';
+      const range = document.createRange();
+      for (const q of words) {
+        // it lands on a letter, and on the real height of that letter
+        const node = q.el.firstChild, n = q.w.replace(/[.,]$/, '').length, i = Math.floor((n - 1) / 2), ch = q.w[i];
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const b = range.getBoundingClientRect(), box = q.el.getBoundingClientRect();
+        q.x = b.left + b.width / 2;
+        q.y = box.top + box.height * 0.5 + size * (/[acegmnopqrsuvwxyz]/.test(ch) ? -0.16 : /[A-Z]/.test(ch) ? -0.34 : /[it]/.test(ch) ? -0.31 : -0.4);
+        q.right = box.right;
+        q.base = box.top + box.height * 0.5 + size * 0.27;
+      }
+      el.style.transform = was;
+      k.marks.lede = { x: words[0].x, y: words[0].y - r, r };
+      const last = words[words.length - 1];
+      k.marks.ledeEnd = { x: last.right - size * 0.12, y: last.base - size * 0.07, r: size * 0.085 };
+    },
+
+    leave() { words.forEach((q) => { q.el.style.transform = ''; q.press = q.v = 0; }); },
+
+    frame(p, dt) {
+      const { W, H } = k;
+      stage.rect(0, 0, W, k.VH, INK.paper);
+      k.ink(INK.stone);
+      const read = range(p, 0.0, 0.84), n = words.length, f = read * n, i = Math.min(n - 1, Math.floor(f)), q = f - Math.floor(f);
+      const done = read >= 1;
+
+      words.forEach((w, j) => {
+        const lit = j <= (done ? n : i);
+        if (w.lit !== lit) { w.lit = lit; w.el.classList.toggle('is-read', lit); }
+        const to = j === i && !done && q < 0.3 ? size * 0.075 : 0;
+        w.v += ((to - w.press) * 900 - w.v * 26) * dt;
+        w.press += w.v * dt;
+        if (Math.abs(w.press) > 0.05 || w.moved) {
+          w.moved = Math.abs(w.press) > 0.05;
+          w.el.style.transform = w.moved ? `translateY(${w.press.toFixed(2)}px)` : '';
+        }
+      });
+
+      // the hop from this word to the next: straight across, up and over
+      const a = words[i], b = i + 1 < n ? words[i + 1] : null, end = k.marks.ledeEnd;
+      const to = b ? { x: b.x, y: b.y - r, r } : end, from = { x: a.x, y: a.y - r };
+      let x, y, rad = r;
+      if (done) { x = end.x; y = end.y; rad = end.r; } else {
+        const far = Math.hypot(to.x - from.x, to.y - from.y), lift = clamp(far * 0.34, size * 0.32, size * 1.25);
+        x = lerp(from.x, to.x, q);
+        y = lerp(from.y, to.y, q) - 4 * q * (1 - q) * lift;
+        if (!b) rad = lerp(r, end.r, q);
+      }
+      dot.size.to = rad;
+      if (k.snap) dot.size.set(rad);
+      dot.at(x, y, dt);
+
+      const out = step(p, 0.9, 1);
+      k.show(el, 1 - out, 0, -out * H * 0.1);
+    },
+  };
+}
+
+// ---------------------------------------------------------------- how the work is done
+export function terms(k) {
+  const { stage, pointer, dot, INK, $ } = k;
+  const el = $('.terms'), rule = new Line({ period: 0.4, damping: 2.6 });
+  let y = 0;
+  const g = () => 3000 * (k.H / 900), r = () => clamp(k.H * 0.024, 11, 22);
+
+  return {
+    size() { y = Math.round(el.offsetTop - clamp(k.H * 0.06, 26, 60)); },
+    enter() { rule.place(y, k.W).flat(); dot.leap(k.W * (k.portrait ? 0.78 : 0.5), y - r(), g(), 0.62); },
+    frame(p, dt) {
+      const { W, H, pad, now } = k;
+      stage.rect(0, 0, W, k.VH, INK.paper);
+      k.ink(INK.stone);
+      const on = step(p, 0.0, 0.16), out = step(p, 0.88, 1);
+      rule.place(y, W);
+      rule.push = clamp(-k.jolt * 0.3, -7000, 7000);
+      const s = pluck(rule, pointer, { max: H * 0.09, now });
+      if (s) k.sound?.pluck(4, s / (H * 0.09), pointer.x / W);
+      dot.size.to = r();
+      if (k.snap) { dot.x = W * 0.5; dot.y = y - r(); dot.vx = dot.vy = 0; dot.size.set(r()); }
+      dot.ride(rule, dt, { g: g(), home: W * (k.portrait ? 0.78 : lerp(0.3, 0.7, p)), min: pad + dot.r, max: W - pad - dot.r });
+      rule.step(dt);
+      stage.rule(rule.at, lerp(W / 2, pad, on), lerp(W / 2, W - pad, on), clamp(W * 0.0018, 1.6, 2.6), alpha(INK.stone, 1 - out));
+      k.show(el, on * (1 - out), 0, (1 - outCubic(on)) * 60 - out * H * 0.06);
+    },
+  };
+}
+
+// ---------------------------------------------------------------- four facts, four elastic columns
+export function facts(k) {
+  const { stage, pointer, dot, INK, $, $$ } = k;
+  const el = $('.facts'), items = $$('.facts > div');
+  const cells = [['DUBAI', 1.8], ['2024', 1.55], ['4', 1], ['2', 1]].map(([t, base]) => ({ word: new Word(t), base, wide: new Spring(base, 1.9, 0.6) }));
+  const lid = new Line({ period: 0.4, damping: 3.2 });
+  const g = () => 3000 * (k.H / 900), r = () => clamp(k.H * 0.03, 12, 28);
+  let label = 60;
+
+  return {
+    size() { label = Math.max(...items.map((i) => i.offsetHeight)) + clamp(k.H * 0.03, 14, 30); },
+    enter(dir) { if (dir < 0) dot.y = Math.min(dot.y, k.H * 0.3); },
+    frame(p, dt) {
+      const { W, H, N, M, G, R, portrait, now } = k;
+      stage.rect(0, 0, W, k.VH, INK.paper);
+      k.ink(INK.stone);
+      const up = outCubic(range(p, 0, 0.2)), away = step(p, 0.84, 1);
+      const y0 = N + r() * (portrait ? 1 : 2.4), y1 = H - M;
+      const live = clamp(Math.floor(range(p, 0.12, 0.84) * 4), 0, 3);
+      let pick = live;
+
+      if (!portrait) {
+        const low = y1 - label;
+        const top = lerp(low, y0, up) - away * 0, floor = lerp(low, N, away), roof = lerp(top, N, away);
+        lid.place(roof, W);
+        const near = pointer.active && pointer.y > N && pointer.y < H;
+        if (near) cells.forEach((c, i) => { if (pointer.x >= (c.x0 ?? 0) - R && pointer.x < (c.x1 ?? 0) + R) pick = i; });
+        let sum = 0;
+        cells.forEach((c, i) => { const to = c.base * (i === pick ? 1.9 : 1); if (k.snap) c.wide.set(to); else c.wide.step(dt, to); sum += c.wide.x; });
+        const room = W - 2 * k.pad - 3 * (R * 3);
+        let x = k.pad;
+        if (away < 0.5) { const s = pluck(lid, pointer, { max: H * 0.07, now }); if (s) k.sound?.pluck(5, s / (H * 0.07), pointer.x / W); }
+        const c = cells[pick], dx = (c.x0 ?? W / 2) + ((c.x1 ?? W / 2) - (c.x0 ?? W / 2)) / 2;
+        dot.size.to = r();
+        if (k.snap) { dot.x = dx; dot.y = roof - r(); dot.vx = dot.vy = 0; dot.size.set(r()); }
+        if (away < 0.02) dot.ride(lid, dt, { g: g(), home: dx, min: k.pad + dot.r, max: W - k.pad - dot.r, pull: 7 });
+        else dot.follow(W * 0.5, lerp(roof, H * 0.35, away), dt, 3, 0.8);
+        lid.step(dt);
+        cells.forEach((q, i) => {
+          const w = (q.wide.x / sum) * room;
+          q.x0 = x; q.x1 = x + w;
+          if (near && i === pick) q.word.lean(pointer.x, 0.5, w * 0.4); else q.word.rest();
+          q.word.step(dt);
+          q.word.layout(x, x + w, Math.min(G, w * 0.03));
+          if (floor - roof > 4) q.word.draw(stage, lid.at, () => floor, 1, INK.stone, { hair: 2 });
+          k.show(items[i], up * (1 - step(p, 0.8, 0.9)), x, low + clamp(H * 0.02, 10, 20));
+          x += w + R * 3;
+        });
+      } else {
+        // four rows on a phone: the one being read stands tall
+        const all = y1 - y0 - label * 4;
+        let sum = 0;
+        cells.forEach((c, i) => { const to = i === live ? 2.3 : 1; if (k.snap) c.wide.set(to); else c.wide.step(dt, to); sum += c.wide.x; });
+        let y = y0;
+        cells.forEach((q, i) => {
+          const h = (q.wide.x / sum) * all * up * (1 - away), top = y;
+          q.word.rest();
+          q.word.layout(k.pad, W - k.pad - (i === live ? 0 : 0), G);
+          if (h > 4) q.word.draw(stage, () => top, () => top + h, 1, INK.stone, { hair: 2 });
+          k.show(items[i], up * (1 - step(p, 0.8, 0.9)), k.pad, top + h + 8);
+          q.y = top;
+          y += h + label;
+        });
+        dot.size.to = r();
+        const c = cells[live];
+        dot.follow(W - k.pad - r(), lerp(c.y + (c.wide.x / sum) * all * up + label * 0.42, H * 0.35, away), dt, 3, 0.62);
+      }
+      k.show(el, 1);
+    },
+  };
+}
