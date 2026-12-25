@@ -47,7 +47,7 @@ export function clients(k) {
       const { W, H, M, G, R, now, portrait } = k, t = p * LENGTH, { gy, r, cy } = shape();
       const gone = range(t, LENGTH - OUT, LENGTH - 0.06); // the dot swells until it is all there is
       stage.rect(0, 0, W, k.VH, INK.sky);
-      k.ink(INK.stone);
+      k.ink(INK.stone, gone > 0.97 ? INK.sun : INK.sky);
       k.dotInk = INK.sun;
 
       // ---- which face is in front; it rests there for a while before the next comes round

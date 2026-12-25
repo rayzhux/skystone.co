@@ -40,7 +40,7 @@ export function contact(k) {
     frame(p, dt) {
       const { W, H, N, M, G, R, now } = k, t = p * CONTACT;
       stage.rect(0, 0, W, k.VH, INK.sun);
-      k.ink(INK.stone);
+      k.ink(INK.stone, INK.sun);
       k.stop = INK.paper;
 
       measure();
@@ -146,7 +146,7 @@ export function end(k) {
 
       // the navigation is on the disc for as long as the disc is behind most of it
       const half = Math.sqrt(Math.max(0, dot.r ** 2 - (dot.y - N / 2) ** 2)), on = e < 1 && dot.x - half < W * 0.12;
-      k.ink(on ? INK.stone : INK.paper);
+      k.ink(on ? INK.stone : INK.paper, on ? INK.sun : INK.stone);
       k.stop = on ? INK.paper : INK.sun;
 
       const a = step(t, 0.7, 0.98);

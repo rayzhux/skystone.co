@@ -168,7 +168,7 @@ export function services(k) {
 
       // the navigation sits on whatever has reached the top
       const under = bands.find((b) => b.y <= N * 0.5 && b.y1 > N * 0.5);
-      k.ink(under ? under.ink : INK.stone);
+      k.ink(under ? under.ink : INK.stone, under ? under.field : INK.paper);
       k.stop = under === bands[2] ? INK.paper : INK.sun;
     },
   };

@@ -161,7 +161,7 @@ export function process(k) {
         dot.size.to = lerp(r, to.r, e);
         dot.follow(lerp(W * 0.6, to.x, smooth(e)), lerp(hy - r, to.y, e) - Math.sin(e * Math.PI) * H * 0.14, dt, 4, 0.8);
       }
-      k.ink(T < N * 0.5 && pull > 0.5 ? INK.stone : INK.paper);
+      if (T < N * 0.5 && pull > 0.5) k.ink(INK.stone, INK.sky); else k.ink(INK.paper, INK.stone);
       k.dotInk = INK.sun;
     },
   };

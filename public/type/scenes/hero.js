@@ -3,7 +3,7 @@
 import { Word } from '../word.js';
 import { Line } from '../line.js';
 import { pluck } from '../pointer.js';
-import { clamp, lerp, step, range, inOut, outBack, smooth, Spring, alpha } from '../math.js';
+import { clamp, lerp, step, range, inOut, outBack, smooth, Spring, alpha, hash } from '../math.js';
 
 const POINTS = 120;
 
@@ -107,6 +107,12 @@ export function hero(k) {
 
       stage.rect(0, 0, W, H * 0.45, c.top, c.mid);
       stage.rect(0, H * 0.45, W, k.VH, c.mid, c.low);
+      if (c.stars > 0) {
+        for (let i = 0; i < 90; i++) {
+          const s = clamp(W * 0.0009, 0.8, 1.6) * (0.6 + hash(i, 3)), a = c.stars * (0.35 + 0.65 * hash(i, 4)) * (0.72 + 0.28 * Math.sin(time * (0.6 + hash(i, 5) * 2) + i));
+          stage.disc(hash(i, 1) * W, hash(i, 2) ** 1.3 * H * 0.8, s, s, alpha(c.ink, a));
+        }
+      }
 
       // ---- where everything stands
       const near = pointer.active && phase === 'play' && p < 0.5;
@@ -126,6 +132,7 @@ export function hero(k) {
       }
       horizon.push = clamp(-k.jolt * 0.35, -9000, 9000);
 
+      if (phase === 'play') t += dt;
       const drawn = phase === 'play' ? true : opening(dt, rest);
       // ---- the dot
       const out = range(p, 0.36, 0.96);
@@ -139,8 +146,9 @@ export function hero(k) {
           dot.size.to = lerp(radius(), to.r, out);
         } else {
           from = null;
-          const grab = pointer.pressed && Math.hypot(pointer.x - dot.x, pointer.y - dot.y) < dot.r * 1.7;
-          if (grab) dot.drag = { x: dot.x - pointer.x, y: dot.y - pointer.y };
+          const over = pointer.live && Math.hypot(pointer.x - dot.x, pointer.y - dot.y) < dot.r * 1.7;
+          if (over || dot.drag) pointer.cursor = dot.drag ? 'grabbing' : 'grab';
+          if (over && pointer.pressed) dot.drag = { x: dot.x - pointer.x, y: dot.y - pointer.y };
           if (!pointer.down || !pointer.live) dot.drag = null;
           if (dot.drag) dot.follow(pointer.x + dot.drag.x, pointer.y + dot.drag.y, dt, 6, 0.8);
           else dot.ride(horizon, dt, { g: gravity(), home: near && horizon.grab ? pointer.x : home() + Math.sin(time * 0.4) * W * 0.03, min: dot.r, max: W - dot.r });
@@ -178,8 +186,10 @@ export function hero(k) {
     words(p, on) {
       const a = 1 - range(p, 0.2, 0.36);
       k.show(copy, a * range(t, 0.15, 0.7), 0, -range(p, 0.2, 0.5) * k.H * 0.08);
-      k.show(hint, on * a * (played || p > 0.02 ? 0 : range(t, 3.2, 3.8)) * (phase === 'play' ? 1 : 0), 0, horizon.y + k.R * 2);
-      k.ink(phase === 'play' && horizon.y < k.N * 0.6 ? k.INK.paper : k.sky.ink);
+      // a bead on the string, until someone has pulled it
+      const at = k.W * (k.portrait ? 0.27 : 0.36);
+      k.show(hint, on * a * (played ? 0 : range(t, 3, 3.5)), at, horizon.at(at));
+      if (phase === 'play' && horizon.y < k.N * 0.6) k.ink(k.INK.paper, k.INK.stone); else k.ink(k.sky.ink, k.sky.top);
       k.dotInk = k.INK.sun;
     },
   };

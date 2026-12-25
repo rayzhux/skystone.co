@@ -16,24 +16,26 @@ export function sun(date = new Date()) {
   return { height: up / RAD, rising: Math.sin(hour) < 0 };
 }
 
-// height of the sun: colour overhead, half way down and at the horizon; ink for Sky and the copy, ink for Stone
+// height of the sun: colour overhead, half way down and at the horizon, and the ink for Stone
 const SKY = [
-  [-14, '#0b1230', '#16245a', '#3356b4', '#dfe9ff', '#05070f'],
-  [-7, '#16205a', '#4a4a9c', '#d77f7a', '#f4ecff', '#0a0912'],
-  [-1, '#4c64b8', '#c9849f', '#ff9a5c', '#0e0e10', '#0e0e10'],
-  [5, '#7db4ee', '#f0c3a6', '#ffb877', '#0e0e10', '#0e0e10'],
-  [13, '#8fcaff', '#c2e2ff', '#ffe6c9', '#0e0e10', '#0e0e10'],
-  [24, '#8ecbff', '#a9d6ff', '#cfe9ff', '#0e0e10', '#0e0e10'],
-  [90, '#86c7ff', '#a9d6ff', '#c8e6ff', '#0e0e10', '#0e0e10'],
+  [-14, '#0b1230', '#16245a', '#3356b4', '#05070f'],
+  [-7, '#16205a', '#4a4a9c', '#d77f7a', '#0a0912'],
+  [-1, '#4c64b8', '#c9849f', '#ff9a5c', '#0e0e10'],
+  [5, '#7db4ee', '#f0c3a6', '#ffb877', '#0e0e10'],
+  [13, '#8fcaff', '#c2e2ff', '#ffe6c9', '#0e0e10'],
+  [24, '#8ecbff', '#a9d6ff', '#cfe9ff', '#0e0e10'],
+  [90, '#86c7ff', '#a9d6ff', '#c8e6ff', '#0e0e10'],
 ].map(([h, ...c]) => [h, c.map((x) => rgb(x))]);
+const DAY = rgb('#0e0e10'), NIGHT = rgb('#f3f1ff');
 
 export function palette(height) {
   let i = 0;
   while (i < SKY.length - 2 && height > SKY[i + 1][0]) i++;
   const [a, ca] = SKY[i], [b, cb] = SKY[i + 1];
   const k = Math.min(1, Math.max(0, (height - a) / (b - a)));
-  const [top, mid, low, ink, stone] = ca.map((c, j) => blend(c, cb[j], k));
-  return { top, mid, low, ink, stone };
+  const [top, mid, low, stone] = ca.map((c, j) => blend(c, cb[j], k));
+  // the copy is dark on the day's sky and light on the night's, with nothing in between, so that it can always be read
+  return { top, mid, low, ink: height < 0.3 ? NIGHT : DAY, stone, stars: Math.min(1, Math.max(0, (-6 - height) / 6)) };
 }
 
 /** The sun over Dubai at this moment. `?sun=12` in the address looks at another height, for checking the colours. */

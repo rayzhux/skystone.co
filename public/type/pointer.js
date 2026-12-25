@@ -38,6 +38,7 @@ export class Pointer {
     this.vy += ((this.y - this.y0) * k - this.vy) * 0.4;
     this.pressed = !!this.press;
     this.press = false;
+    this.cursor = ''; // what the scenes would like it to look like
     /** Recently moved and on the page: the type should answer to it rather than to its own idling. */
     this.active = this.live && now - this.moved < 2600;
   }
@@ -46,6 +47,7 @@ export class Pointer {
 /** Lets the pointer catch a line as it crosses it, pull it, and let go. Returns the pull in px when it is released, or 0. */
 export function pluck(line, p, { max, now, x0 = 0, x1 = 1e9 }) {
   const g = line.grab;
+  if (g || (p.live && !p.touch && p.x > x0 && p.x < x1 && Math.abs(p.y - line.at(p.x)) < 16)) p.cursor = 'grab';
   if (g) {
     const d = p.y - line.y, far = p.down ? max * 3.2 : max;
     if (!p.live || Math.abs(d) > far || p.x < x0 || p.x > x1 || (!p.down && now - p.moved > 420)) {
@@ -62,6 +64,11 @@ export function pluck(line, p, { max, now, x0 = 0, x1 = 1e9 }) {
   if (!p.live || p.x < x0 || p.x > x1 || now < (line.free || 0)) return 0;
   const a = p.y0 - line.at(p.x0), b = p.y - line.at(p.x);
   if (a * b < 0 && Math.abs(p.y - p.y0) > 0.4 && Math.abs(a) < 400) line.grab = { at: now };
-  else if (p.pressed && Math.abs(b) < 26) line.grab = { at: now };
+  else if (p.pressed && p.touch && Math.abs(b) < 70) {
+    // a tap: phones scroll with the same finger, so the string is struck instead of pulled
+    line.hit(p.x, (b > 0 ? -1 : 1) * max * 13, 0.06);
+    line.free = now + 260;
+    return (b > 0 ? -0.7 : 0.7) * max;
+  } else if (p.pressed && Math.abs(b) < 26) line.grab = { at: now };
   return 0;
 }

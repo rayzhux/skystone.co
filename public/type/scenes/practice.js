@@ -38,7 +38,7 @@ export function headline(k) {
       const { W, H, N, M, G, R, now } = k;
       const shut = 1 - step(p, 0.0, 0.2);
       stage.rect(0, 0, W, k.VH, INK.paper);
-      k.ink(shut > 0.55 ? INK.paper : INK.stone);
+      if (shut > 0.475) k.ink(INK.paper, INK.stone); else k.ink(INK.stone, INK.paper);
       k.dotInk = INK.sun;
 
       const a = area(), near = pointer.active;
@@ -150,7 +150,7 @@ export function lede(k) {
     frame(p, dt) {
       const { W, H } = k;
       stage.rect(0, 0, W, k.VH, INK.paper);
-      k.ink(INK.stone);
+      k.ink(INK.stone, INK.paper);
       const read = range(p, 0.0, 0.84), n = words.length, f = read * n, i = Math.min(n - 1, Math.floor(f)), q = f - Math.floor(f);
       const done = read >= 1;
 
@@ -199,7 +199,7 @@ export function terms(k) {
     frame(p, dt) {
       const { W, H, pad, now } = k;
       stage.rect(0, 0, W, k.VH, INK.paper);
-      k.ink(INK.stone);
+      k.ink(INK.stone, INK.paper);
       const on = step(p, 0.0, 0.16), out = step(p, 0.88, 1);
       rule.place(y, W);
       rule.push = clamp(-k.jolt * 0.3, -7000, 7000);
@@ -230,7 +230,7 @@ export function facts(k) {
     frame(p, dt) {
       const { W, H, N, M, G, R, portrait, now } = k;
       stage.rect(0, 0, W, k.VH, INK.paper);
-      k.ink(INK.stone);
+      k.ink(INK.stone, INK.paper);
       const up = outCubic(range(p, 0, 0.2)), away = step(p, 0.84, 1);
       const y0 = N + r() * (portrait ? 1 : 2.4), y1 = H - M;
       const live = clamp(Math.floor(range(p, 0.12, 0.84) * 4), 0, 3);

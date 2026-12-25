@@ -1,5 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0B0C10"/>
-  <text x="28" y="47" text-anchor="middle" font-family="Geist, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="700" font-size="44" letter-spacing="-2" fill="#F4F2EE">S</text>
-  <circle cx="48.5" cy="43" r="5" fill="#F2A65E"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><clipPath id="a"><rect width="64" height="64" rx="15"/></clipPath><g clip-path="url(#a)"><path fill="#a9d6ff" d="M0 0h64v42H0z"/><path fill="#0e0e10" d="M0 42h64v22H0z"/><circle cx="32" cy="27" r="15" fill="#ff5a1f"/></g></svg>

@@ -35,7 +35,7 @@ const root = document.documentElement;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
-const canvas = $('.stage');
+const canvas = $('.stage'), theme = $('meta[name="theme-color"]');
 const query = new URLSearchParams(location.search);
 
 if (root.classList.contains('live')) {
@@ -84,8 +84,8 @@ function start() {
       s.at = k.now;
       shown.set(el, s);
     },
-    /** Colour of the navigation and of the text that sits on the stage. */
-    ink(c) { k.navInk = c; },
+    /** Colour of the navigation and of the text that sits on the stage, and the colour they are on. */
+    ink(c, on) { k.navInk = c; k.under = on; },
   };
 
   const scenes = SCRIPT.map((s) => ({ ...s, el: document.getElementById(s.in) }));
@@ -126,7 +126,6 @@ function start() {
   function resize() {
     measure();
     pickScale();
-    stage.resize(k.W, k.VH, scale);
     seen = k.now;
   }
 
@@ -167,6 +166,7 @@ function start() {
     }
     const p = clamp((k.S - s.y0) / (s.y1 - s.y0));
 
+    stage.resize(k.W, k.VH, scale); // changing size empties the canvas, so it is done right before drawing
     stage.begin();
     k.stop = INK.sun;
     s.frame(p, dt);
@@ -181,6 +181,8 @@ function start() {
       k.navWas = k.navInk;
       root.style.setProperty('--on', css(k.navInk));
     }
+    if (k.under !== k.underWas) { k.underWas = k.under; theme.content = `#${[k.under, k.under >>> 8, k.under >>> 16].map((c) => (c & 255).toString(16).padStart(2, '0')).join('')}`; }
+    if (pointer.cursor !== k.cursorWas) { k.cursorWas = pointer.cursor; root.style.cursor = pointer.cursor; }
     if (k.stop !== k.stopWas) { k.stopWas = k.stop; root.style.setProperty('--stop', css(k.stop)); }
     watch(dt);
   }
@@ -191,7 +193,6 @@ function start() {
     slow = dt > 1 / 42 ? slow + 1 : Math.max(0, slow - 0.5);
     if (slow > 24 && scale > 0.8) {
       scale = Math.max(0.75, scale * 0.8);
-      stage.resize(k.W, k.VH, scale);
       slow = 0;
       frames = 0;
     }
