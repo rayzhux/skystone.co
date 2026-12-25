@@ -126,7 +126,7 @@ export function createKeep(ctx) {
     portrait(common) {
       const own = { ...common, ...mine.uniforms, uSheet: [0, 0, 0, 0], uLight: [-0.16, 0.86, 0.8], uTime: 0 };
       back.draw(own, { uScroll: 0.3 });
-      drawStone(own, [0, 0.585, 0.285, stir], 0, [-0.16, 0.86, 0.8]);
+      drawStone(own, [0, 0.625, 0.275, stir], 0, [-0.16, 0.86, 0.8]);
     },
   };
 }

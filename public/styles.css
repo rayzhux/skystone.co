@@ -63,7 +63,6 @@ img, svg, canvas { display: block; }
 .pale::before { background: var(--paper); }
 .process::before, .clients::before, .contact::before { background: linear-gradient(160deg, var(--c0), var(--c1) 55%, var(--c2)); }
 .footer::before { background: var(--c0); }
-.no-art .hero::before, html:not(.js) .hero::before { background: #06214a url("/art/poster.jpg") 50% 100% / cover no-repeat; }
 .live :is(.hero, .piece, .process, .clients, .contact, .footer, .pale)::before { opacity: 0; }
 
 /* ------------------------------------------------------------------ the bar */
@@ -74,6 +73,8 @@ img, svg, canvas { display: block; }
   color: var(--light); font-size: .9375rem; line-height: 1;
   transition: color .3s, background-color .35s, box-shadow .35s;
 }
+.bar:not(.is-off), .hero-head { text-shadow: 0 0 12px rgb(6 10 30 / .45); }
+.bar:not(.is-off) .bar-cta { text-shadow: none; }
 .bar.is-off { color: var(--ink); background: color-mix(in srgb, var(--paper) 92%, transparent); box-shadow: 0 1px 0 rgb(17 21 29 / .10); }
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
   .bar.is-off { background: color-mix(in srgb, var(--paper) 78%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.5); backdrop-filter: blur(18px) saturate(1.5); }
@@ -220,6 +221,7 @@ img, svg, canvas { display: block; }
 .btn-small { min-height: 46px; padding-inline: 1.15em; font-size: 1rem; }
 .note { font-size: 1rem; }
 .keep { grid-column: 2; grid-row: 1 / span 2; align-self: start; display: flex; flex-direction: column; min-height: min(calc(88svh - var(--bar)), 780px); }
+.keep { scroll-margin-top: calc(var(--bar) + 22px); }
 .keep h3 { font-size: 1.62rem; }
 .keep-art { margin-block: 12px 14px; }
 .keep [data-art] { flex: 1; min-height: 300px; touch-action: pan-y pinch-zoom; }
@@ -279,6 +281,22 @@ img, svg, canvas { display: block; }
   .hero-foot span { display: block; }
 }
 @media (max-width: 960px) and (max-height: 520px) { .label .how, .show { display: none; } }
+
+/* ------------------------------------------------------------------ without the artwork: a picture of it, in the colours of that picture, and
+   shorter, without the notes on how to play it */
+:is(.no-art, html:not(.js)) {
+  --c0: #140e36; --c1: #3c1b5d; --c2: #872864; --c3: #d84150; --c4: #fb7a39; --c5: #ffbb50; --c6: #fff0c2;
+  --rock: #1b6c86; --metal: #ffcd6e; --sun: #ec4a35; --paper: #faf3de;
+}
+:is(.no-art, html:not(.js)) .hero:not(.hero-short)::before { background: var(--c0) url("/art/poster.jpg") 50% 100% / cover no-repeat; }
+@media (max-aspect-ratio: 4/5) { :is(.no-art, html:not(.js)) .hero:not(.hero-short)::before { background-image: url("/art/poster-tall.jpg"); } }
+:is(.no-art, html:not(.js)) .for-art,
+:is(.no-art, html:not(.js)) :is(.label, .index a)::after { display: none; }
+:is(.no-art, html:not(.js)) .piece { height: auto; min-height: 0; padding: clamp(56px, 11vh, 120px) var(--gutter); }
+:is(.no-art, html:not(.js)) .label { position: static; }
+html:not(.js) .process, html:not(.js) .process-pin { position: relative; height: auto; min-height: 0; }
+html:not(.js) .stages { display: block; }
+html:not(.js) .stage { margin-top: 2.2em; opacity: 1; transform: none; }
 
 /* ------------------------------------------------------------------ for those who ask for less */
 @media (prefers-reduced-motion: reduce) {

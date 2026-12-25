@@ -62,7 +62,7 @@ async function wake() {
   const sky = createSky(new Date());
   const hands = createHands(view, input, signal);
   stone.cut(visit.seed);
-  const ctx = { gl, noise, stone, sky, fluid, post, view, hands, visit, display, tier, time: 0, idle: 0, still: false, scroll: 0, light: [0.2, 0.6, 0.8], sound: null, grain: 0, growing: 0, ask: () => { awake = 1.2; }, found: (name) => { visit.found.add(name); panel.found(name); }, progress: (name, p) => panel.progress(name, p) };
+  const ctx = { gl, noise, stone, sky, fluid, post, view, hands, visit, display, tier, time: 0, idle: 0, open: 0, still: false, scroll: 0, light: [0.2, 0.6, 0.8], sound: null, grain: 0, growing: 0, ask: () => { awake = 1.2; }, found: (name) => { visit.found.add(name); panel.found(name); }, progress: (name, p) => panel.progress(name, p) };
 
   // ------------------------------------------------------------ the sheets
   const zones = [...document.querySelectorAll('[data-scene]')].map((el, i, list) => ({
@@ -168,7 +168,7 @@ async function wake() {
     if (intro < INTRO) {
       intro = ctx.still || y > view.h * 0.3 ? INTRO : intro + dt;
       if (intro >= INTRO) root.classList.add('settled');
-    }
+    } else ctx.open += dt;
     const k = clamp(intro / INTRO), rush = (1 - k) ** 3 * (1 + 3 * k * (1 - k));
     if (Math.abs(shiftTo - shift) > 1e-4) shift += (shiftTo - shift) * (1 - Math.exp(-dt * (dragging ? 18 : 3.4)));
     else shift = shiftTo;
@@ -209,7 +209,10 @@ async function wake() {
     panel.frame();
     const settling = intro < INTRO + 1.5 && !ctx.still;
     if (settling) intro += intro >= INTRO ? dt : 0;
-    fluid.step(Math.min(dt, 1 / 40), ctx.time, { noise, sway: ctx.still ? [0, 0] : [0, v * 0.5], drift: ctx.still ? 0 : 0.5, heal: settling ? [9, 0.95] : [9, 2.6] });
+    fluid.step(Math.min(dt, 1 / 40), ctx.time, {
+      noise, sway: ctx.still ? [0, 0] : [0, v * 0.5], drift: ctx.still ? 0 : 0.1,
+      heal: [9, settling ? 0.95 : 2.2], keep: sky.sun4[3] > 0.5 ? sky.sun4 : sky.moon4,
+    });
     visit.live(dt);
   }
 
@@ -308,8 +311,8 @@ async function wake() {
   root.classList.add('live');
   panel.sync();
   run();
-  if (keepsake.guest) document.querySelector('[data-keep]').scrollIntoView({ behavior: 'instant', block: 'center' });
-  if (hot) window.__art = { ...art, ctx, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); render(); }, layout, load: () => Promise.all(zones.map(load)), input };
+  if (keepsake.guest) document.querySelector('[data-keep]').scrollIntoView({ behavior: 'instant', block: 'start' });
+  if (hot) window.__art = { ...art, ctx, tick: step, step: (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) step(dt); render(); }, load: () => Promise.all(zones.map(load)), input };
 
   // the pieces further down are prepared once the opening is over, one at a time
   const quiet = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 1500 }) : setTimeout(r, 200)));

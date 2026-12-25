@@ -5,7 +5,7 @@ import { createWord, place } from './word.js';
 import { MOVED } from './fluid.js';
 
 const BODY = `
-uniform float uHorizon, uGlow;   // uGlow: how quickly the light falls away, tighter on a narrow screen
+uniform float uHorizon, uGlow, uBar;   // uGlow: how quickly the light falls away, tighter on a narrow screen; uBar: the foot of the bar
 uniform vec4 uSun, uMoon;       // x, y, radius, how much of the light is theirs
 ${MOVED}
 
@@ -58,7 +58,9 @@ vec3 scene(vec2 uv, vec2 p){
   vec2 b = broad(q * vec2(.62, 1.05) + a * .8 + uSeed * 1.7 - uTime * .0016).rg - .5;
   vec2 w = a * vec2(.30, .26) + b * vec2(.10, .085);
   float calm = 1. - .75 * (uSun.w * exp(-length(q - uSun.xy) * 6.) + uMoon.w * exp(-length(q - uMoon.xy) * 6.));
-  float L = hush(light(q + w * calm), p) + (nz(q, vec2(2.4, 4.6), b).g - .5) * .011;
+  float L = hush(light(q + w * calm), p);
+  L = mix(L, .25 * (1. - exp(-L / .25)), smoothstep(uBar - .15, uBar, p.y));       // and behind the bar
+  L += (nz(q, vec2(2.4, 4.6), b).g - .5) * .011;
   vec3 c = strata(L, m + w * .5, p, 1.);
   body(c, uMoon, q, w * .10, m, p, 0.);
   body(c, uSun, q, w * .10, m, p, 1.);
@@ -72,7 +74,7 @@ vec3 scene(vec2 uv, vec2 p){
   float hz = abs(m.y - uHorizon) * uRes.y;
   float by = uSun.w * exp(-abs(m.x - uSun.x) * 1.4) + uMoon.w * exp(-abs(m.x - uMoon.x) * 1.4);
   c = mix(c, metal(p, .5 * by), 1. - smoothstep(.6 * uPx, .6 * uPx + 1., hz));
-  inlay(c, p + D.zw, p, uWordOn);
+  inlay(c, p + D.zw + (broad(p * vec2(.5, .8) + uTime * .011).rg - .5) * .008, p, uWordOn);   // it breathes, by a pixel or two
   // polish: a broad soft highlight under the light the visitor carries
   vec2 g = p + (nz(m, .8, 0.).rg - .5) * .1 - uLight.xy;
   c += (c * .5 + .012) * exp(-dot(g, g) / .10) * uLight.z * (1. - .85 * smoothstep(.25, .85, dot(c, vec3(.2126, .7152, .0722))));
@@ -112,19 +114,20 @@ export function createSlab(ctx, zone) {
       const q = zone.quiet, ground = 1 - zone.height / view.h;                  // the foot of the sheet, in slab units
       u.uQuiet = q ? [q.x0, q.y0 + ground, q.x1, q.y1 + ground] : [0, 0, 0, 0];
       u.uGlow = tall ? 1.75 : 1;
-      ctx.sky.stage = { horizon: u.uHorizon, aspect: a, tall, ceiling: q ? q.y0 + ground : 1 };
+      u.uBar = 1 - (view.w < 620 ? 54 : 60) / view.h;
+      ctx.sky.stage = { horizon: u.uHorizon, aspect: a, tall, head: q ? [q.x1, q.y0 + ground] : null };
     },
     step(dt) {
-      // with nobody touching it, a slow hand passes through the stone now and then
-      if (ctx.idle > 2.5 && !ctx.still) {
+      // with nobody touching it, a slow hand passes through the stone now and then: the sky first, then the name
+      if (ctx.idle > 3.5 && ctx.open > 4 && !ctx.still) {
         ghost += dt;
-        const t = ghost % 11;
+        const t = ghost % 13;
         if (t < 3.4) {
-          const n = Math.floor(ghost / 11), a = view.aspect, y0 = n % 2 ? 0.62 : u.uWordBox[1] + u.uWordBox[3] * 0.52;
+          const n = Math.floor(ghost / 13), a = view.aspect, y0 = n % 2 ? u.uWordBox[1] + u.uWordBox[3] * 0.52 : 0.62;
           const at = (s) => [(-0.42 + 0.84 * (n % 3 === 1 ? 1 - s : s)) * a, y0 + Math.sin(s * 5 + n) * 0.07];
           const e = (x) => { const v = x / 3.4; return v * v * (3 - 2 * v); };
           const A = at(e(t)), B = at(e(Math.min(3.4, t + dt)));
-          ctx.fluid.stir(A[0], A[1], B[0], B[1], dt, 0.055);
+          ctx.fluid.stir(A[0], A[1], B[0], B[1], dt, 0.05);
         }
       } else ghost = 0;
     },

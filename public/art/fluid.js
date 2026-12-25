@@ -1,7 +1,8 @@
 // The liquid part. A small Navier-Stokes solver moves two displacement maps rather than any colour: one says how
 // far the stone has been carried from where it was laid, the other does the same for the lettering. The picture is
 // then drawn from the undisturbed design at the displaced position, so it can be stirred for ever and never blurs.
-// Left alone, both maps ease back to zero: the letters in a few seconds, the stone more slowly.
+// Left alone, both maps ease back to zero: the letters in a few seconds, the stone more slowly. Two things hold firmer
+// than the rest, so that they can always be read and found: the lettering, which a slow current passes by, and the sun.
 import { createProgram, createPair, FULLSCREEN_VS } from './gl.js';
 
 /** The liquid runs this much past the screen on every side, so its walls are never seen. */
@@ -86,7 +87,7 @@ void main(){
 }`;
 // carry both maps along, then let them ease home. A cubic read keeps them from smearing.
 const CARRY = HEAD + `
-uniform sampler2D uMap, uVel; uniform vec2 uSize; uniform float uAspect, uDt; uniform vec2 uHeal;
+uniform sampler2D uMap, uVel; uniform vec2 uSize, uHeal, uKeep; uniform float uAspect, uDt;
 vec4 sharp(vec2 uv){
   vec2 p = uv * uSize - .5, i = floor(p), f = p - i, t = 1. / uSize;
   vec2 w0 = f * (-.5 + f * (1. - .5 * f)), w1 = 1. + f * f * (-2.5 + 1.5 * f), w2 = f * (.5 + f * (2. - 1.5 * f)), w3 = f * f * (-.5 + .5 * f);
@@ -96,11 +97,13 @@ vec4 sharp(vec2 uv){
   return c / (w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y);
 }
 void main(){
-  vec2 v = texture(uVel, vUv).xy;
-  vec2 q = vUv - v * uDt / (vec2(uAspect, 1.) * OVER);
-  vec4 d = sharp(q) - (v * uDt).xyxy;
-  d *= exp(-uDt / uHeal).xxyy;
-  o = clamp(d, -4., 4.);
+  vec2 v = texture(uVel, vUv).xy, w = v * smoothstep(.05, .20, length(v)), k = uDt / (vec2(uAspect, 1.) * OVER);
+  vec2 p = vec2((vUv.x - .5) * uAspect, vUv.y - .5) * OVER + vec2(0., .5);
+  float far = smoothstep(.07, .34, distance(p, uKeep));
+  v = mix(w, v, far);
+  vec2 stone = (sharp(vUv - v * k).xy - v * uDt) * exp(-uDt / mix(.6, uHeal.x, far));
+  vec2 word = (sharp(vUv - w * k).zw - w * uDt) * exp(-uDt / uHeal.y);
+  o = clamp(vec4(stone, word), -4., 4.);
 }`;
 
 // pull the lettering apart along the grain of the noise, leaving the stone as it is
@@ -165,10 +168,10 @@ export function createFluid(gl, { grid = 160, map = 512, iterations = 14 } = {})
       run(P.SCATTER, disp, { uMap: disp.read.tex, uNoise: noise, uAspect: aspect, uAmt: amount, uSeed: seed });
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     },
-    step(dt, time, { noise, sway = [0, 0], drift = 0.5, heal = [9, 2.6], swirl = 0.012 } = {}) {
+    step(dt, time, { noise, sway = [0, 0], drift = 0.1, drag = 0.8, heal = [9, 2.2], keep = [9, 9], swirl = 0.012 } = {}) {
       begin();
       const uTexel = [1 / vel.width, 1 / vel.height];
-      run(P.ADVECT, vel, { uVel: vel.read.tex, uAspect: aspect, uDt: dt, uDrag: 0.55 });
+      run(P.ADVECT, vel, { uVel: vel.read.tex, uAspect: aspect, uDt: dt, uDrag: drag });
       run(P.FORCE, vel, { uVel: vel.read.tex, uNoise: noise, uAspect: aspect, uDt: dt, uTime: time, uDrift: drift, uPath: hands.path, uHand: hands.hand, uSway: sway });
       hands.hand.fill(0); hands.n = 0;
       run(P.CURL, curl, { uVel: vel.read.tex, uTexel });
@@ -176,7 +179,7 @@ export function createFluid(gl, { grid = 160, map = 512, iterations = 14 } = {})
       run(P.DIV, div, { uVel: vel.read.tex, uTexel });
       for (let i = 0; i < iterations; i++) run(P.JACOBI, prs, { uP: prs.read.tex, uDiv: div.read.tex, uTexel });
       run(P.GRAD, vel, { uP: prs.read.tex, uVel: vel.read.tex, uTexel });
-      run(P.CARRY, disp, { uMap: disp.read.tex, uVel: vel.read.tex, uSize: [disp.width, disp.height], uAspect: aspect, uDt: dt, uHeal: heal });
+      run(P.CARRY, disp, { uMap: disp.read.tex, uVel: vel.read.tex, uSize: [disp.width, disp.height], uAspect: aspect, uDt: dt, uHeal: heal, uKeep: keep });
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     },
     uniforms: () => ({ uMap: disp.read.tex, uMapSize: [disp.width, disp.height] }),

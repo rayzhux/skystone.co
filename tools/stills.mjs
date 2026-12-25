@@ -1,44 +1,34 @@
-// Render the site's imagery from the film: the five discipline stills, the contact plate, the poster and the
-// social card. Each is a long exposure (many sub-frames summed in HDR) from its own camera, rendered at 2x and
-// downsampled. Jobs live in tools/stills.json.
+// Render the still images of the artwork from the artwork itself: the social card, and the two posters that stand in
+// for it in browsers where it cannot run. All three are the same stone at the same hour, just before sunset.
 //
-// Usage: node tools/stills.mjs [name ...]      renders every job, or only the named ones
-// Needs: Playwright (see tools/lib.mjs), ffmpeg and cwebp on PATH.
+// Usage: node tools/stills.mjs [name ...]      renders all of them, or only the named ones
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
-import { PUBLIC, base, launch, openFilm } from './lib.mjs';
+import { PUBLIC, base, launch, openArt, show } from './lib.mjs';
 
-const spec = JSON.parse(fs.readFileSync(new URL('./stills.json', import.meta.url), 'utf8'));
+const QUERY = 'nointro&seed=58&h=17.35';
+const JOBS = [
+  { name: 'og', size: [1200, 630], hide: 'display: none' },
+  { name: 'poster', size: [1620, 1080], hide: 'visibility: hidden' },
+  { name: 'poster-tall', size: [414, 896], scale: 2, hide: 'visibility: hidden' },
+];
+
 const only = process.argv.slice(2);
-const jobs = spec.jobs.filter((j) => !only.length || only.includes(j.name));
-if (!jobs.length) { console.error(`no such job: ${only.join(', ')}`); process.exit(1); }
+const jobs = JOBS.filter((j) => !only.length || only.includes(j.name));
+if (!jobs.length) { console.error(`no such image: ${only.join(', ')}`); process.exit(1); }
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'skystone-stills-'));
 const server = await base(process.env.BASE);
 const browser = await launch();
-
-for (const j of jobs) {
-  const [w, h] = j.size;
-  const { keepGrade, ...opts } = j.opts;
-  opts.post = keepGrade ? opts.post : { ...spec.grade, ...opts.post };
-  const { page, context } = await openFilm(browser, server.url, {
-    w, h, scale: j.scale || spec.scale, particles: j.particles || spec.particles, clean: j.clean !== false,
-  });
-  await page.evaluate(([t, o]) => window.__film.still(t, o), [j.t, opts]);
-  const raw = path.join(tmp, `${j.name}.png`);
-  const sized = path.join(tmp, `${j.name}-out.png`);
-  await page.screenshot({ path: raw });
+for (const { name, size: [width, height], scale = 1, hide } of jobs) {
+  const { page, context } = await openArt(browser, server.url, { query: QUERY, viewport: { width, height }, deviceScaleFactor: scale });
+  // the posters keep the space the headline takes, so the stone behind it stays dark enough to read on
+  await page.addStyleTag({ content: `.bar, .sun, .hero-foot { display: none !important; } .hero-head { ${hide} !important; } .pale { margin-top: 400px; }` });
+  await page.evaluate(() => window.__art.layout());
+  await show(page, 0, 4);
+  const out = path.join(PUBLIC, 'art', `${name}.jpg`);
+  await page.screenshot({ path: out, type: 'jpeg', quality: 82 });
+  console.log(`${name.padEnd(12)} ${width * scale}x${height * scale}  ${Math.round(fs.statSync(out).size / 1024)} KB`);
   await context.close();
-
-  const out = path.join(PUBLIC, j.out);
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', raw, '-vf', `scale=${j.outSize[0]}:${j.outSize[1]}:flags=lanczos`, sized]);
-  if (out.endsWith('.webp')) execFileSync('cwebp', ['-quiet', '-q', String(j.quality || 82), '-m', '6', sized, '-o', out]);
-  else execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', sized, '-q:v', '3', out]);
-  console.log(`${j.name.padEnd(26)} ${j.out.padEnd(38)} ${Math.round(fs.statSync(out).size / 1024)} KB`);
 }
-
 await browser.close();
 await server.close();
-fs.rmSync(tmp, { recursive: true, force: true });

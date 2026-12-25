@@ -16,7 +16,7 @@ function worthwhile(date) {
 }
 
 export function createSky(date = new Date()) {
-  const sky = { date, hour: 0, stage: { horizon: 0.4, aspect: 1.6, tall: false, ceiling: 1 }, sun4: [0, 0, 0.06, 1], moon4: [0, 0, 0.05, 0], pal: null, info: null };
+  const sky = { date, hour: 0, stage: { horizon: 0.4, aspect: 1.6, tall: false, head: null }, sun4: [0, 0, 0.06, 1], moon4: [0, 0, 0.05, 0], pal: null, info: null };
   const best = worthwhile(date);
 
   /**
@@ -40,16 +40,19 @@ export function createSky(date = new Date()) {
   };
 
   sky.set = (hour) => {
-    const h = mod(hour, 24), s = sunAt(h, date), { horizon, aspect, tall, ceiling } = sky.stage;
+    const h = mod(hour, 24), s = sunAt(h, date), { horizon, aspect, tall, head } = sky.stage;
     sky.hour = h;
     sky.info = s;
     sky.pal = paletteAt(s);
     const day = smooth(-13, -3, s.alt), len = s.sunset - s.sunrise;
-    // the path stays clear of the headline: under it on a phone, and highest to the right of it on a wide screen
-    const r = tall ? 0.044 : 0.058, lift = Math.min((1 - horizon) * (tall ? 0.4 : 0.48), tall ? ceiling - horizon - r - 0.03 : 1);
+    const r = tall ? 0.044 : 0.058, lift = (1 - horizon) * (tall ? 0.4 : 0.48);
     const at = (u, size) => {
-      const c = Math.min(1.25, Math.max(-0.25, u));
-      return [(spread(c) - 0.5) * aspect * (tall ? 0.74 : 0.8), horizon + 0.012 + Math.sin(Math.PI * (c > 0 && !tall ? c ** 1.55 : c)) * lift, size];
+      const c = Math.min(1.25, Math.max(-0.25, u)), x = (spread(c) - 0.5) * aspect * (tall ? 0.74 : 0.8);
+      const y = horizon + 0.012 + Math.sin(Math.PI * (c > 0 && !tall ? c ** 1.55 : c)) * lift;
+      if (!head) return [x, y, size];
+      // it never crosses the headline: it keeps below it, and climbs once it is clear of the last word
+      const under = head[1] - r - 0.016, top = under + (1.2 - under) * smooth(head[0] + r + 0.012, head[0] + r + 0.28, x);
+      return [x, -Math.log(Math.exp(-40 * y) + Math.exp(-40 * top)) / 40, size];
     };
     sky.sun4 = [...at((h - s.sunrise) / len, r), day];
     sky.moon4 = [...at(mod(h - s.sunset, 24) / (24 - len), r * 0.86), 1 - day];

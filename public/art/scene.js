@@ -21,7 +21,7 @@ uniform vec4 uQuiet;    // a box (x0, y0, x1, y1) with white type over it
 // open out and run calmly past the words instead of being dimmed.
 float hush(float L, vec2 p){
   vec2 q = smoothstep(uQuiet.xy - .17, uQuiet.xy, p) * (1. - smoothstep(uQuiet.zw, uQuiet.zw + .17, p));
-  return mix(L, .27 * (1. - exp(-L / .27)), q.x * q.y * step(uQuiet.x, uQuiet.z - 1e-4));
+  return mix(L, .24 * (1. - exp(-L / .24)), q.x * q.y * step(uQuiet.x, uQuiet.z - 1e-4));
 }
 
 // device pixels below the sheet's edge; negative means we are above it, on the sheet behind

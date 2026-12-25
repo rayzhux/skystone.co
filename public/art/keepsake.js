@@ -64,11 +64,11 @@ export function bindKeepsake(art, signal) {
     g.textAlign = 'center';
     g.font = '72px Marcellus, serif';
     while (g.measureText(name).width > W - 140) g.font = `${parseFloat(g.font) - 4}px Marcellus, serif`;
-    g.fillText(name, W / 2, 1118);
+    g.fillText(name, W / 2, 1136);
     g.font = '31px Geist, sans-serif';
-    g.fillText(`Dubai, ${when(now)}`, W / 2, 1176);
+    g.fillText(`Dubai, ${when(now)}`, W / 2, 1194);
     g.font = '40px Marcellus, serif';
-    g.fillText('Skystone', W / 2, 1278);
+    g.fillText('skystone.co', W / 2, 1292);
     return new Promise((done, fail) => c.toBlob((b) => (b ? done(b) : fail(new Error('no picture'))), 'image/png'));
   }
 

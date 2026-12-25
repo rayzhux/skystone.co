@@ -54,21 +54,37 @@ export function playwright() {
 }
 
 export function launch({ args = [] } = {}) {
-  const gpu = process.platform === 'darwin'
-    ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
+  // without a GPU (a container, say) the software renderer draws the same picture, slowly
+  const gpu = process.env.SOFTWARE_GL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+    : process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
     : ['--enable-gpu', '--ignore-gpu-blocklist'];
   // CHROMIUM_PATH points at a specific Chromium build when Playwright's default one is not installed
   return playwright().chromium.launch({ headless: true, args: [...gpu, ...args], executablePath: process.env.CHROMIUM_PATH || undefined });
 }
 
-/** Open the film in export mode (page chrome hidden, fixed pixel size) and wait until it is ready. */
-export async function openFilm(browser, url, { w, h, scale = 1, particles = 1024, clean = false }) {
-  const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: scale });
-  const page = await context.newPage();
-  page.on('pageerror', (e) => console.error('pageerror:', e.message));
-  const q = `export&w=${Math.round(w * scale)}&h=${Math.round(h * scale)}&n=${particles}${clean ? '&clean' : ''}`;
-  await page.goto(`${url}/?${q}`, { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => window.__film && window.__film.ready, null, { timeout: 60000 });
-  await page.evaluate(() => document.fonts.ready);
-  return { page, context };
+/**
+ * Open a page of the site with the artwork's clock in our hands (`?stepped`, see docs/ART.md): nothing moves until
+ * `window.__art.step(frames, seconds)` is called. `query` sets the hour, the seed and so on.
+ */
+export async function openArt(browser, url, { path: at = '/', query = 'nointro&seed=58&h=17.35', errors = null, ...context }) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...context });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => (errors ? errors.push(e.message) : console.error('pageerror:', e.message)));
+  page.on('console', (m) => { if (m.type() === 'error') { if (errors) errors.push(m.text()); else console.error(m.text()); } });
+  await page.goto(`${url}${at}?stepped&${query}`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__art, null, { timeout: 60000 });
+  return { page, context: ctx };
+}
+
+/** Put an element (or a distance) at the top of the screen, make sure whatever is there has loaded, and step the clock. */
+export async function show(page, where = 0, frames = 3, dt = 1 / 30) {
+  await page.evaluate(async (w) => {
+    const el = typeof w === 'string' ? document.querySelector(w) : null;
+    scrollTo({ top: el ? el.getBoundingClientRect().top + scrollY : w, behavior: 'instant' });
+    window.__art.step(1);
+    await window.__art.load();
+    const near = window.__art.zones.filter((z) => z.on);
+    for (let i = 0; i < 400 && near.some((z) => !z.scene.ready()); i++) await new Promise((r) => setTimeout(r, 50));
+  }, where);
+  await page.evaluate(({ frames, dt }) => window.__art.step(frames, dt), { frames, dt });
 }
