@@ -113,7 +113,7 @@ export function createScore(ac) {
 
   let live = false, was = null, told = 0, next = 0;
   return {
-    on() { live = true; if (ac.close) ac.resume(); master.gain.setTargetAtTime(0.85, ac.currentTime, 0.5); },
+    on() { live = true; if (!ac.startRendering) ac.resume(); master.gain.setTargetAtTime(0.85, ac.currentTime, 0.5); },
     off() { live = false; master.gain.setTargetAtTime(0, ac.currentTime, 0.12); setTimeout(() => { if (!live) ac.suspend(); }, 900); },
     /** the tab went away, or came back */
     hush(yes) { if (live) { if (yes) ac.suspend(); else ac.resume(); } },
