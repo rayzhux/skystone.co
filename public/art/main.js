@@ -21,6 +21,8 @@ const SCENES = {
   comb: () => import('./comb.js').then((m) => m.createComb),
   conduct: () => import('./conduct.js').then((m) => m.createConduct),
   set: () => import('./set.js').then((m) => m.createSet),
+  look: () => import('./look.js').then((m) => m.createLook),
+  pebble: () => import('./pebble.js').then((m) => m.createPebble),
 };
 
 const FULL = { dpr: 2, pixels: 2.6e6, fluid: { grid: 160, map: 512, iterations: 14 } };
