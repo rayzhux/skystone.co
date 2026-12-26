@@ -9,3 +9,4 @@ node_modules/
 .claude/
 exports/
 tools/*.local.txt
+__pycache__/
