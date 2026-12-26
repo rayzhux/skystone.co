@@ -1,148 +1,72 @@
-// Functional checks for the site and the film, in a real browser. Run against the local build or the live site.
+// Checks of the site in a real browser: the building runs, the words are right, the page works without it too.
 //
 // Usage: node tools/check.mjs [base-url]     e.g. node tools/check.mjs https://skystone.co
+//        SOFTWARE_GL=1 node tools/check.mjs  on a machine without a graphics card
 // Terms that must never appear on the page can be added, one per line, to tools/banned.local.txt (not committed).
 import fs from 'node:fs';
 import { base, launch } from './lib.mjs';
 
-const server = await base(process.argv[2]);
-const BASE = server.url;
-let failed = 0;
-const ok = (c, m) => { if (!c) failed++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
-const errors = [];
-const ready = (page) => page.waitForFunction(() => window.__film && window.__film.ready, null, { timeout: 60000 });
-const filmT = (page) => page.evaluate(() => window.__film.t);
+const server = await base(process.argv[2]), BASE = server.url, errors = [], results = [];
+const ok = (c, m) => results.push([!!c, m]);
+const squash = (s) => s.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
+const built = (page) => page.waitForFunction(() => document.documentElement.classList.contains('built'), null, { timeout: 90000 });
+const watch = (page, name) => { page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`)); page.on('console', (m) => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); }); };
 
-const banned = ['construction', 'real estate', 'China', 'manufacturing'];
+const banned = ['construction', 'real estate', 'China', 'manufacturing', 'meteorite'];
 const local = new URL('./banned.local.txt', import.meta.url);
 if (fs.existsSync(local)) banned.push(...fs.readFileSync(local, 'utf8').split('\n').map((s) => s.trim()).filter(Boolean));
+const copy = {}; { let at = null; for (const l of fs.readFileSync(new URL('./copy.txt', import.meta.url), 'utf8').split('\n')) { if (/^\[.*\]$/.test(l)) copy[at = l.slice(1, -1)] = []; else if (at && l.trim()) copy[at].push(l.trim()); } }
 
-const browser = await launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
-{
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const page = await ctx.newPage();
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await ready(page);
+const browser = await launch();
+const visit = async (opts, path, name, fn) => { const ctx = await browser.newContext(opts), page = await ctx.newPage(); watch(page, name); try { await fn(page, await page.goto(BASE + path, { waitUntil: 'load' })); } catch (e) { ok(false, `${name}: ${e.message.split('\n')[0]}`); } await ctx.close(); };
+// brings every room and every heading in, one window at a time, without waiting for the pictures between
+const tour = (page) => page.evaluate(async () => {
+  const B = window.__building, S = B.S; document.documentElement.style.scrollBehavior = 'auto'; window.requestAnimationFrame = () => 0; S.settled = true;
+  const late = () => [...S.rooms.filter((r) => r.on && !r.room), ...S.cuts.filter((c) => c.on && !c.cut)].length;
+  for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight) { scrollTo(0, y); dispatchEvent(new Event('scroll')); await new Promise((f) => setTimeout(f, 120)); }
+  for (let i = 0; i < 400 && late(); i++) { dispatchEvent(new Event('scroll')); await new Promise((f) => setTimeout(f, 50)); }
+  const times = []; for (let y = 0; y <= document.documentElement.scrollHeight - innerHeight; y += 60) times.push(B.timeAt(y));
+  return { late: late(), rooms: S.rooms.filter((r) => r.on).length, cuts: S.cuts.filter((c) => c.on).length, forward: times.every((t, i) => !i || t >= times[i - 1] - 1e-9), from: times[0], to: times[times.length - 1], gl: B.gl.getError() };
+});
 
-  const t1 = await filmT(page);
-  await page.waitForTimeout(2500);
-  const t2 = await filmT(page);
-  ok(t2 - t1 > 1.5, `autoplay advances the film (${t1.toFixed(2)} -> ${t2.toFixed(2)})`);
-  ok(await page.evaluate(() => !document.querySelector('.player').hidden), 'player visible');
-
-  await page.click('[data-play]');
-  const p1 = await filmT(page);
-  await page.waitForTimeout(800);
-  ok(Math.abs((await filmT(page)) - p1) < 0.05, 'pause holds the frame');
-  ok(await page.getAttribute('[data-play]', 'aria-label') === 'Play film', 'pause button relabels to Play film');
-  await page.click('[data-play]');
-
-  const box = await page.locator('[data-track]').boundingBox();
-  await page.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2);
-  const s = await filmT(page);
-  ok(s > 10.5 && s < 12, `track click seeks (t=${s.toFixed(2)})`);
-  await page.focus('[data-track]');
-  await page.keyboard.press('Home');
-  ok((await filmT(page)) < 0.5, 'Home key seeks to the start');
-
-  await page.click('[data-sound]');
-  await page.waitForTimeout(1200);
-  ok(await page.getAttribute('[data-sound]', 'aria-pressed') === 'true', 'sound toggles on');
-  const a1 = await filmT(page);
-  await page.waitForTimeout(1000);
-  const a2 = await filmT(page);
-  ok(a2 - a1 > 0.7 && a2 - a1 < 1.4, `audio clock drives the film (${(a2 - a1).toFixed(2)}s per 1s)`);
-  await page.click('[data-sound]');
-  ok(await page.getAttribute('[data-sound]', 'aria-pressed') === 'false', 'sound toggles off');
-
-  // the page title stays up through the chapters and steps aside for the mark
-  const quiet = async (t) => {
-    await page.evaluate((x) => window.__film.seek(x), t);
-    await page.waitForTimeout(200);
-    return page.evaluate(() => document.querySelector('.hero-lockup').classList.contains('is-quiet'));
-  };
-  const q1 = await quiet(5), q2 = await quiet(13.2);
-  ok(!q1 && q2, `page title stays up for the chapters and yields to the mark (${q1}, ${q2})`);
-
-  const titles = [];
-  for (const t of [2.5, 4.5, 6.5, 8.5, 10.5]) {
-    await page.evaluate((x) => window.__film.seek(x), t);
-    await page.waitForTimeout(120);
-    titles.push(await page.evaluate(() => [...document.querySelectorAll('.ft-chapter')]
-      .filter((e) => e.style.display !== 'none').map((e) => e.innerText.replace(/\s+/g, ' ').trim()).join('|')));
-  }
-  ok(titles.every((x) => x) && /Investment Advisory/.test(titles[0]) && /Strategic Insights/.test(titles[4]), `chapter titles: ${titles.join(' / ')}`);
-
-  await page.evaluate(() => document.querySelector('#services').scrollIntoView());
-  await page.waitForTimeout(600);
-  await page.click('.svc-still[data-seek="9.5"]');
-  await page.waitForTimeout(1500);
-  const j = await page.evaluate(() => ({ t: window.__film.t, y: scrollY }));
-  ok(j.t >= 9.5 && j.t < 11.5 && j.y < 5, `"Watch in the film" jumps to its chapter and scrolls up (t=${j.t.toFixed(2)}, y=${j.y})`);
-
-  await page.evaluate(() => window.scrollTo(0, document.querySelector('#practice').offsetTop + 400));
-  await page.waitForTimeout(500);
-  const c1 = await filmT(page);
-  await page.waitForTimeout(800);
-  ok(Math.abs((await filmT(page)) - c1) < 0.05, 'film stops rendering once the practice section covers it');
-
-  const office = await page.textContent('[data-office]');
-  ok(/Open now|Closed/.test(office), `office status: "${office.trim()}"`);
-  await page.evaluate(() => document.querySelector('#contact').scrollIntoView());
-  await page.click('[data-copy]');
-  await page.waitForTimeout(200);
-  const cs = await page.textContent('.copy-status');
-  ok(/Copied|contact@skystone\.co/.test(cs), `copy address feedback "${cs}"`);
-
-  const text = await page.evaluate(() => document.body.innerText + ' ' + document.head.innerHTML);
-  const hits = banned.filter((w) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\b|$)`, 'i').test(text));
-  ok(hits.length === 0, `no retired or excluded terms on the page (${banned.length} checked${hits.length ? ': ' + hits.join(', ') : ''})`);
-  const fonts = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')));
-  ok(fonts.includes('Geist') && fonts.includes('Geist Mono'), `fonts loaded: ${[...new Set(fonts)].join(', ')}`);
-  await ctx.close();
-}
-{
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-  const page = await ctx.newPage();
-  page.on('pageerror', (e) => errors.push('mobile: ' + e.message));
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await ready(page);
-  await page.tap('.nav-menu');
-  await page.waitForTimeout(400);
-  ok(await page.getAttribute('.nav-menu', 'aria-expanded') === 'true', 'mobile menu opens');
-  await page.tap('.nav-links a[href="#process"]');
-  await page.waitForTimeout(900);
-  ok(await page.getAttribute('.nav-menu', 'aria-expanded') === 'false', 'mobile menu closes after navigating');
-  await ctx.close();
-}
-{
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
-  const page = await ctx.newPage();
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await ready(page);
-  const r1 = await filmT(page);
-  await page.waitForTimeout(1200);
-  ok(r1 === (await filmT(page)) && r1 > 13 && r1 < 14.3, `reduced motion holds the end-card still (t=${r1})`);
-  ok(await page.getAttribute('[data-play]', 'aria-label') === 'Play film', 'reduced motion offers Play');
-  const res = await page.goto(BASE + '/privacy/', { waitUntil: 'networkidle' });
-  const h1 = await page.textContent('h1');
-  ok(res.status() === 200 && /Privacy/.test(h1), `privacy page (${res.status()}, "${h1.trim()}")`);
-  const missing = await page.goto(BASE + '/no-such-page', { waitUntil: 'networkidle' });
-  ok(missing.status() === 404, `unknown paths are a 404 (${missing.status()})`);
-  await ctx.close();
-}
+const wide = { viewport: { width: 1440, height: 900 } }, phone = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 };
+await Promise.all([
+  visit(wide, '/?live&noon&dpr=.5', 'desktop', async (page) => {
+    await built(page); const r = await tour(page);
+    ok(!r.late && r.rooms === 9 && r.cuts === 13, `desktop: ${r.rooms} rooms and ${r.cuts} carved texts arrive (${r.late} missing)`);
+    ok(r.forward && r.from > 8 && r.from < 8.6 && r.to > 17 && r.to < 17.22, `the sun only moves forward, from ${r.from.toFixed(1)} to ${r.to.toFixed(1)} hours`); ok(r.gl === 0, 'no graphics errors');
+    ok(/Open now|Closed/.test(await page.textContent('[data-office]')), `office status: "${(await page.textContent('[data-office]')).trim()}"`);
+    await page.evaluate(() => { document.querySelector('[data-copy]').click(); }); await page.waitForTimeout(200);
+    ok(/Copied|contact@skystone\.co/.test(await page.textContent('.copy-status')), 'copying the address gives an answer');
+    await page.evaluate(() => { document.querySelector('[data-stage="2"]').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' })); }); ok(await page.evaluate(() => window.__building.S.pick) === 12.9, 'pointing at a stage sends the shadow to its hour');
+    const fonts = await page.evaluate(() => [...new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')))]); ok(fonts.includes('Geist') && fonts.includes('Hedvig Letters Serif'), `fonts loaded: ${fonts.join(', ')}`);
+    ok(await page.evaluate(() => ['practice', 'services', 'process', 'clients', 'contact'].every((id) => document.getElementById(id) && document.querySelector(`.nav-links a[href="#${id}"]`))), 'every link in the navigation has a section');
+    ok(await page.evaluate(() => document.querySelector('.contact .stone-btn-sun').getAttribute('href')) === 'mailto:contact@skystone.co', 'the email button writes to contact@skystone.co');
+  }),
+  visit(phone, '/?live&noon&dpr=.6', 'phone', async (page) => {
+    await built(page); const r = await tour(page); ok(!r.late && r.rooms === 10, `phone: ${r.rooms} rooms arrive (${r.late} missing)`);
+    await page.evaluate(() => scrollTo(0, 0)); await page.tap('.nav-menu'); ok(await page.getAttribute('.nav-menu', 'aria-expanded') === 'true' && await page.isVisible('.nav-links a[href="#process"]'), 'phone: the menu opens');
+    await page.keyboard.press('Escape'); ok(await page.getAttribute('.nav-menu', 'aria-expanded') === 'false', 'phone: Escape closes the menu'); await page.tap('.nav-menu'); await page.tap('.nav-links a[href="#process"]'); await page.waitForTimeout(300);
+    ok(await page.getAttribute('.nav-menu', 'aria-expanded') === 'false' && await page.evaluate(() => Math.abs(document.getElementById('process').getBoundingClientRect().top) < innerHeight), 'phone: a link closes the menu and goes there');
+  }),
+  visit({ ...wide, reducedMotion: 'reduce' }, '/', 'less motion', async (page) => {
+    const s = await page.evaluate(() => ({ still: document.documentElement.dataset.still, seen: getComputedStyle(document.querySelector('.hall')).backgroundImage, cut: document.querySelectorAll('.is-cut').length })); ok(s.still === 'motion' && /hall\.webp/.test(s.seen) && !s.cut, 'less motion: still pictures, plain text');
+    for (const [path, name] of [['/', 'home'], ['/privacy/', 'privacy'], ['/no-such-page', 'not found']]) {
+      const res = await page.goto(BASE + path, { waitUntil: 'load' }), text = squash(await page.evaluate(() => { const c = document.body.cloneNode(true); c.querySelectorAll('script,style').forEach((e) => e.remove()); c.querySelectorAll('br,dt,dd,h1,h2,h3,p,li,a,div,span').forEach((e) => { if (e.tagName === 'BR' || !['A', 'SPAN'].includes(e.tagName)) e.append(' '); }); return c.textContent; })) + ' ' + squash(await page.evaluate(() => document.head.innerHTML));
+      const gone = (copy[path] || copy['/404.html']).filter((l) => !text.includes(l)), hits = banned.filter((w) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\b|$)`, 'i').test(text));
+      ok(!gone.length, `${name}: the approved words are all there${gone.length ? ` except: ${gone.join(' | ')}` : ''}`); ok(!hits.length, `${name}: no retired or excluded terms (${banned.length} checked${hits.length ? `: ${hits.join(', ')}` : ''})`);
+      ok(res.status() === (path === '/no-such-page' ? 404 : 200), `${name}: status ${res.status()}`);
+    }
+  }),
+  visit({ ...wide, javaScriptEnabled: false }, '/', 'no scripts', async (page) => { ok(await page.isVisible('h1') && await page.isVisible('#contact .stone-btn-sun') && !(await page.isVisible('.building')), 'no scripts: the page can be read and used'); }),
+  ...[320, 390, 768, 1024, 1440, 2200].map((width) => visit({ viewport: { width, height: 800 }, reducedMotion: 'reduce' }, '/', `${width} wide`, async (page) => { const w = await page.evaluate(() => { const vw = document.documentElement.clientWidth, out = [...document.querySelectorAll('h1,h2,h3,p,dt,dd,a,button,span')].filter((e) => { const b = e.getBoundingClientRect(); return b.width && !e.closest('.skip,.sr-only,.nav-links') && (b.right > vw + 1 || b.left < -1); }); return { over: document.documentElement.scrollWidth - vw, out: out.slice(0, 3).map((e) => e.textContent.trim().slice(0, 30)) }; }); ok(w.over <= 0 && !w.out.length, `${width} wide: nothing sticks out${w.out.length ? ` except ${w.out.join(', ')}` : ''}`); })),
+]);
 await browser.close();
 {
-  const b = await launch({ args: ['--disable-webgl', '--disable-webgl2'] });
-  const page = await b.newPage({ viewport: { width: 1280, height: 800 } });
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await page.waitForTimeout(1500);
-  const fb = await page.evaluate(() => ({ fallback: document.getElementById('film').classList.contains('is-fallback'), hidden: document.querySelector('.player').hidden }));
-  ok(fb.fallback && fb.hidden, 'no WebGL: poster fallback, player hidden');
-  await b.close();
+  const b = await launch({ args: ['--disable-webgl', '--disable-webgl2'] }), page = await b.newPage(wide); await page.goto(`${BASE}/`, { waitUntil: 'load' });
+  ok(await page.evaluate(() => document.documentElement.dataset.still) === 'graphics', 'no graphics card: still pictures'); await b.close();
 }
 await server.close();
-console.log(errors.length ? 'page errors:\n' + errors.join('\n') : 'no page errors');
-if (failed || errors.length) process.exit(1);
+for (const [c, m] of results) console.log((c ? 'PASS ' : 'FAIL ') + m);
+console.log(errors.length ? `page errors:\n${errors.join('\n')}` : 'no page errors');
+if (errors.length || results.some(([c]) => !c)) process.exit(1);

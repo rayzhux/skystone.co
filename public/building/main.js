@@ -32,7 +32,7 @@ const INK = [.072, .062, .054, .40, .125, .024];
 const BASE = [STONE, SUN, FLOOR, BRONZE, DARK, FINE].flat();
 const MOST_PIXELS = 9.6e6;
 
-const S = { t: 8.2, goal: 8.2, eye: [0, 0], lean: 0, look: [0, 0], quality: 1, scale: 1, clock: 0, wallTop: 0, path: [], pick: null, dawn: 1, rooms: [], cuts: [], blocks: [], dial: null, locked: q.has('t') ? +q.get('t') : null };
+const S = { vw: root.clientWidth, vh: innerHeight, t: 8.2, goal: 8.2, eye: [0, 0], lean: 0, look: [0, 0], quality: 1, scale: 1, clock: 0, wallTop: 0, path: [], pick: null, dawn: 1, rooms: [], cuts: [], blocks: [], dial: null, locked: q.has('t') ? +q.get('t') : null };
 let gl, sky, grain, wall, water, carver, rod, alive = false, raf = 0, last = 0, busy = 0, slow = 0, frames = 0;
 
 // ---------------------------------------------------------------- the name: a distance field for its shadows
@@ -77,10 +77,10 @@ function measurePage() {
 
   S.path = $$('[data-sun]').filter(shown).flatMap((el) => { const b = pageBox(el), c = (b[1] + b[3]) / 2; return el.dataset.sun.split(' ').map((p) => { const [t, off = 0] = p.split('@').map(Number); return { y: c + off * S.vh - S.vh / 2, t }; }); });
   S.path.push({ y: 0, t: S.path.find((p) => p.y <= 0)?.t ?? 8.2 }); S.path = S.path.filter((p) => p.y >= 0).sort((a, b) => a.y - b.y);
-  for (const c of S.cuts) { c.on = shown(c.el); if (c.cut && c.on) { const b = c.el.getBoundingClientRect(), key = keyOf(c.el, b); if (key !== c.key) { c.stale = true; } else { c.cut.rect[0] = b.left + scrollX - c.pad; c.cut.rect[1] = b.top + scrollY - c.pad; } } }
+  for (const c of S.cuts) { c.on = shown(c.el); if (c.cut && c.on) { const b = c.el.getBoundingClientRect(), key = keyOf(c.el); if (key !== c.key) { c.stale = true; } else { c.cut.rect[0] = b.left + scrollX + c.cut.off[0]; c.cut.rect[1] = b.top + scrollY + c.cut.off[1]; } } }
   bring();
 }
-const keyOf = (el, b = el.getBoundingClientRect()) => `${Math.round(b.width)} ${Math.round(b.height)} ${getComputedStyle(el).fontSize}`;
+const keyOf = (el) => { const r = document.createRange(); r.selectNodeContents(el); return [getComputedStyle(el).fontSize, ...r.getClientRects()].map((c) => (c.width == null ? c : `${c.width.toFixed(1)},${c.height.toFixed(1)}`)).join(' '); };   // changes when the text wraps differently or its font arrives
 function size(k) { S.scale = k; const w = Math.round(S.vw * S.full * k), h = Math.round(S.H * S.full * k); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
 
 function timeAt(y) {
@@ -107,7 +107,7 @@ async function open(r) {
 }
 async function carve(c) {
   const key = keyOf(c.el), old = c.cut, cut = await carver.cut(c.el); c.stale = false; c.key = key; if (!cut) { c.on = false; return; }
-  old?.free(); c.pad = Math.ceil(parseFloat(getComputedStyle(c.el).fontSize) * .22); cut.ink = INK; c.cut = cut; c.el.classList.add('is-cut'); wake();
+  old?.free(); cut.ink = INK; c.cut = cut; c.el.classList.add('is-cut'); wake();
 }
 
 // ---------------------------------------------------------------- one picture
@@ -117,7 +117,7 @@ export function picture() {
   const l = -eye[0], r = S.vw - eye[0], b = -(top + S.H) - eye[1], t = -top - eye[1], n = 120, f = D + 9000;
   const P = [2 * D / (r - l), 0, 0, 0, 0, 2 * D / (t - b), 0, 0, (r + l) / (r - l), (t + b) / (t - b), -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0];
   const vp = P.slice(); for (let i = 0; i < 4; i++) vp[12 + i] = -P[i] * eye[0] - P[4 + i] * eye[1] - P[8 + i] * eye[2] + P[12 + i];
-  const slab = [S.vw / Math.max(2, Math.round(S.vw / 300)), Math.max(300, S.vw / 6)], dawn = S.dawn >= 1 ? [-1e7, 1] : [lerp(-S.wallTop + 90, -S.vh - 420, smooth(S.dawn)), lerp(70, 210, S.dawn)];
+  const slab = S.slab || [S.vw / Math.max(2, Math.round(S.vw / 300)), Math.max(300, S.vw / 6)], dawn = S.dawn >= 1 ? [-1e7, 1] : [lerp(-S.wallTop + 90, -S.vh - 420, smooth(S.dawn)), lerp(70, 210, S.dawn)];
   const fr = {
     L, base: BASE,
     uniforms(u) {
@@ -153,15 +153,15 @@ export function picture() {
 // the parts of the page that are not stone take their colour from the light too
 let toneKey = '';
 function paintPage(L) {
-  const c = STONE.map((a, i) => { let y = Math.max(0, a * (L.sky[i] * .5763 + L.gnd[i] * .5 + L.sun[i] * Math.max(0, L.dir[2])) * L.exposure) * 1.16; y = y * (y + .004) / (y + .022); if (y > .6) y = .6 + .4 * (1 - Math.exp(-(y - .6) / .4)); return Math.round(255 * (y > .0031308 ? 1.055 * y ** (1 / 2.4) - .055 : y * 12.92)); }), key = c.join(' ');
+  const lit = Math.max(0, L.dir[2]) * (S.dawn < 1 ? smooth(S.dawn) : 1), c = STONE.map((a, i) => { let y = Math.max(0, a * (L.sky[i] * .5763 + L.gnd[i] * .5 + L.sun[i] * lit) * L.exposure) * 1.16; y = y * (y + .004) / (y + .022); if (y > .6) y = .6 + .4 * (1 - Math.exp(-(y - .6) / .4)); return Math.round(255 * (y > .0031308 ? 1.055 * y ** (1 / 2.4) - .055 : y * 12.92)); }), key = c.join(' ');
   if (key !== toneKey) { toneKey = key; root.style.setProperty('--wall', key); }
   if (S.dial) { const i = HOURS.reduce((a, h, j) => (Math.abs(h - S.t) < Math.abs(HOURS[a] - S.t) ? j : a), 0); if (i !== S.stage) { S.stage = i; $$('[data-stage]').forEach((e) => e.classList.toggle('is-now', +e.dataset.stage === i)); } }
 }
 
 // ---------------------------------------------------------------- the day
-function wake() { if (!raf && alive) raf = requestAnimationFrame(tick); }
+function wake() { if (!raf && S.open) raf = requestAnimationFrame(tick); }
 function tick(now) {
-  raf = 0; if (!alive) return; const gap = now - last, dt = Math.min(.05, gap / 1000 || .016); last = now;
+  raf = 0; if (!S.open) return; const gap = now - last, dt = Math.min(.05, gap / 1000 || .016); last = now;
   let moving = false; const go = (from, to, rate, eps) => { const k = to - from; if (Math.abs(k) < eps) return to; moving = true; return from + k * (1 - Math.exp(-dt * rate)); };
   if (S.dawn < 1) { S.dawn = Math.min(1, S.dawn + dt / 3.6 * (scrollY > 40 ? 4 : 1)); moving = true; if (S.dawn >= 1) { S.settled = true; bring(); } }
   // near the dial the hours belong to the reading of it: the pointer has less say there
@@ -187,7 +187,7 @@ function tick(now) {
 function listen() {
   addEventListener('scroll', () => { S.scrolled = true; wake(); bring(); }, { passive: true });
   let later = 0; const again = () => { clearTimeout(later); later = setTimeout(() => { if (alive) { measurePage(); S.scrolled = true; wake(); } }, 60); };
-  addEventListener('resize', () => { if (root.clientWidth !== S.vw) { measurePage(); picture(); } again(); }); new ResizeObserver(again).observe(document.body); document.fonts?.ready.then(again);
+  addEventListener('resize', () => { if (S.open && root.clientWidth !== S.vw) { measurePage(); picture(); } again(); }); new ResizeObserver(again).observe(document.body); document.fonts?.ready.then(again); document.fonts?.addEventListener?.('loadingdone', again);
   if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
     addEventListener('pointermove', (e) => { S.look = [clamp(e.clientX / S.vw * 2 - 1, -1, 1), clamp(e.clientY / S.vh * 2 - 1, -1, 1)]; wake(); }, { passive: true });
     root.addEventListener('pointerleave', () => { S.look = [0, 0]; wake(); });
@@ -211,23 +211,24 @@ function furnish() {
 }
 
 async function build() {
-  S.vw = root.clientWidth; furnish(); alive = true;
+  furnish(); alive = true;
   S.rooms = $$('[data-room]').map((el) => ({ el, free: el.dataset.room.startsWith('name'), focus: (el.dataset.focus || '.5 .5').split(' ').map(Number), room: null, show: 1 }));
   S.cuts = $$('[data-carve]').map((el) => ({ el, cut: null })); S.settled = false; S.dawn = 1;
+  if (![...document.fonts].length && document.readyState !== 'complete') await Promise.race([new Promise((f) => addEventListener('load', f, { once: true })), new Promise((f) => setTimeout(f, 1500))]);
   await Promise.all(['400 40px "Hedvig Letters Serif"', '400 17px Geist', '600 40px Geist'].map((f) => document.fonts?.load(f).catch(() => 0))); while (![grain, wall, carver, rod, water, sky].every((p) => p.ready())) await new Promise((f) => setTimeout(f, 12));
   grain.make(); measurePage();
   const first = S.rooms.find((r) => r.on && r.free); if (first && scrollY < S.vh) await open(first);
   S.t = timeAt(scrollY); if (first && scrollY < 60 && S.locked == null && !q.has('noon')) { S.dawn = 0; S.t = 6.9; } else S.settled = true;
-  bring(); last = performance.now(); picture(); root.classList.add('built'); wake();
+  S.open = true; bring(); last = performance.now(); picture(); root.classList.add('built'); root.classList.remove('opening'); wake();
 }
 
 // Without a graphics card, or when less motion is asked for, the page shows still pictures of the same rooms instead.
-export function still(why) { alive = false; root.classList.remove('built'); root.classList.add('still'); root.dataset.still = why; $$('.is-cut').forEach((e) => e.classList.remove('is-cut')); $$('[data-label]').forEach((e) => { e.style.transform = ''; }); }
+export function still(why) { alive = S.open = false; root.classList.remove('built', 'opening'); root.classList.add('still'); root.dataset.still = why; $$('.is-cut').forEach((e) => e.classList.remove('is-cut')); $$('[data-label]').forEach((e) => { e.style.transform = ''; }); }
 
 export function start() {
   if (!q.has('live') && matchMedia('(prefers-reduced-motion: reduce)').matches) return still('motion');
   gl = context(canvas, !q.has('live')); if (!gl) return still('graphics');
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); alive = false; cancelAnimationFrame(raf); raf = 0; root.classList.remove('built'); $$('.is-cut').forEach((x) => x.classList.remove('is-cut')); });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); alive = S.open = false; cancelAnimationFrame(raf); raf = 0; root.classList.remove('built'); $$('.is-cut').forEach((x) => x.classList.remove('is-cut')); });
   canvas.addEventListener('webglcontextrestored', () => build().catch(() => still('graphics')));
   listen(); build().catch((e) => { console.error(e); still('error'); });
 }

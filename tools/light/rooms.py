@@ -86,9 +86,9 @@ def doorway(name, density=.22, jambs=True, back=True, top=-420):
 
 
 def disc():
-    """Investment Advisory. A round room and a round opening in its roof: one disc of sun, travelling along a ruled wall."""
-    r = doorway('disc', jambs=False, top=-30); cx, cz, R, top = 120, -290, 230, -30
-    ring = Point(cx, cz).buffer(R, 48); plan = ring.union(rect2(0, -200, PW, 0)); eye = Point(cx + 90, cz + 60).buffer(58, 40)
+    """Investment Advisory. A round room and a round opening in its roof: one disc of sun, travelling along the wall."""
+    r = doorway('disc', jambs=False, top=-30); cx, cz, R, top = 150, -340, 280, -30
+    ring = Point(cx, cz).buffer(R, 56); plan = ring.union(rect2(0, -200, PW, 0)); eye = Point(240, -330).buffer(60, 40)
     r.sides(plan, 0, PH, out=-1, axis='y', den=.16, skip=lambda p: p[1] > -.5); r.sides(ring, top, 0, out=-1, axis='y', den=.16)
     r.poly(plan, PH, -1, mat=FLOOR, axis='y', den=.16); r.poly(ring.difference(eye), top, 1, axis='y', den=.14); r.poly(rect2(0, -200, PW, 0).difference(ring), 0, 1, axis='y', den=.2)
     return r, {}
@@ -134,11 +134,12 @@ def stair():
 
 
 def blade():
-    """Strategic Insights. A dark room and one narrow cut in the roof: a single line of light, and it moves."""
-    r = doorway('blade', top=-30); X0, X1, Z, top = -260, 300, -520, -30; cut = rect2(204, -512, 213, -PT - 8)
-    r.quad((X0, top, Z), (X1 - X0, 0, 0), (0, PH - top, 0), (0, 0, 1), den=.17)
-    for x, m in ((X0, 1), (X1, -1)): r.quad((x, top, Z), (0, 0, -PT - Z), (0, PH - top, 0), (m, 0, 0), den=.15)
-    r.quad((X0, PH, Z), (X1 - X0, 0, 0), (0, 0, -PT - Z), (0, -1, 0), mat=FLOOR, den=.15); r.poly(rect2(X0, Z, X1, -PT).difference(cut), top, 1, axis='y', den=.13)
+    """Strategic Insights. A dark room and one narrow cut in its side wall: a single upright line of light, and it moves."""
+    r = doorway('blade', top=-30); X0, X1, Z, top, zs = -200, 300, -420, -30, -276; cut = rect2(zs - 6, top - 5, zs + 6, PH)
+    r.quad((X0, top, Z), (X1 - X0, 0, 0), (0, PH - top, 0), (0, 0, 1), den=.17); r.quad((X0, top, Z), (0, 0, -PT - Z), (0, PH - top, 0), (1, 0, 0), den=.14)
+    r.poly(rect2(Z, top, -PT, PH).difference(cut), X1, -1, axis='x', den=.15); r.sides(cut, X1, X1 + 50, out=-1, axis='x', den=.2, skip=lambda p: p[1] > PH - .5 or p[1] < top)
+    for z0, z1 in ((Z, zs - 6), (zs + 6, -PT)): r.block((X1 + 50, top, z0), (X1 + 50, top, z1), (X1 + 50, PH, z1), (X1 + 50, PH, z0))
+    r.quad((X0, PH, Z), (X1 + 50 - X0, 0, 0), (0, 0, -PT - Z), (0, -1, 0), mat=FLOOR, den=.15); r.quad((X0, top, Z), (X1 + 50 - X0, 0, 0), (0, 0, -PT - Z), (0, 1, 0), den=.12)
     return r, {}
 
 
@@ -164,7 +165,7 @@ def stones():
 # ---------------------------------------------------------------- contact: a long court of still water, and a half circle that the water completes
 def court():
     """A kerb runs round the pool at one height; the far wall stands in the water and opens in a half circle."""
-    W, H, T, L = 1440, 640, 90, 654; r = Room('court', W, H, .1); X0, X1, B, top, R, K = 60, 1380, -2200, -150, 430, 150
+    W, H, T, L = 1440, 640, 90, 654; r = Room('court', W, H, .1); X0, X1, B, top, R, K = 60, 1380, -2200, -150, 388, 150
     r.quad((-300, 0, -T), (2040, 0, 0), (0, 0, T), (0, 1, 0), den=.06)
     beam = rect2(-3000, -70, 4500, 0); r.ghost(beam, 0); r.ghost(beam, -T); r.block((-3000, -70, 0), (4500, -70, 0), (4500, -70, -T), (-3000, -70, -T))
     half = Point(W / 2, L).buffer(R, 64).intersection(rect2(-2000, -2000, 4000, L)); end = rect2(X0, top, X1, L + 24)

@@ -43,19 +43,22 @@ export function makeCarver(gl) {
   const prog = program(gl, VS, FS);
   return {
     ready: () => prog.ready(),
-    // el's text as a cut: { rect: [x, y, w, h] on the page, tex }
+    // el's text as a cut: rect is [x, y, w, h] on the page, off is where it starts inside el
     async cut(el) {
-      const b = el.getBoundingClientRect(), size = parseFloat(getComputedStyle(el).fontSize), pad = Math.ceil(size * .22), w = Math.ceil(b.width) + pad * 2, h = Math.ceil(b.height) + pad * 2;
-      const letters = lettersOf(el, b.left - pad, b.top - pad); if (!letters.length) return null;
+      const b = el.getBoundingClientRect(), size = parseFloat(getComputedStyle(el).fontSize), pad = Math.ceil(size * .22), letters = lettersOf(el, b.left, b.top); if (!letters.length) return null;
+      const x0 = Math.floor(Math.min(...letters.map((l) => l.x))) - pad, y0 = -pad, w = Math.ceil(Math.max(...letters.map((l) => l.x + l.w))) + pad - x0, h = Math.ceil(b.height) + pad * 2;
+      letters.forEach((l) => { l.x -= x0; l.y -= y0; });
       const k = Math.min(size > 90 ? 1.75 : size > 50 ? 2.25 : 3, 4000 / w, 4000 / h), W = Math.round(w * k), H = Math.round(h * k);
-      const up = {};
-      const dist = await measure(W, H, (x) => {
-        x.scale(k, k); x.fontKerning = 'none'; if ('fontVariantLigatures' in x) x.fontVariantLigatures = 'none';
-        for (const l of letters) { x.font = l.font; up[l.font] ??= x.measureText('H').fontBoundingBoxAscent; x.fillText(l.ch, l.x, l.y + up[l.font]); }
-      });
-      const both = new Float32Array(W * H * 2); for (let i = 0; i < W * H; i++) both[i * 2] = dist[i] / k;
-      for (const l of letters) if (l.second) { const x0 = Math.max(0, Math.floor((l.x - size * .12) * k)), x1 = Math.min(W, Math.ceil((l.x + l.w + size * .12) * k)), y0 = Math.max(0, Math.floor(l.y * k)), y1 = Math.min(H, Math.ceil((l.y + l.h) * k)); for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) both[(y * W + x) * 2 + 1] = 1; }
-      return { rect: [b.left + scrollX - pad, b.top + scrollY - pad, w, h], tex: texture(gl, { w: W, h: H, internal: gl.RG16F, format: gl.RG, type: gl.FLOAT, data: both }), size, free() { gl.deleteTexture(this.tex.t); } };
+      const up = {}, write = (x, only) => {
+        x.scale(k, k); x.fontKerning = 'none'; if ('fontVariantLigatures' in x) x.fontVariantLigatures = 'none'; x.lineWidth = 3; x.lineJoin = 'round';
+        for (const l of letters) if (!only || l.second) { x.font = l.font; up[l.font] ??= x.measureText('H').fontBoundingBoxAscent; x.fillText(l.ch, l.x, l.y + up[l.font]); if (only) x.strokeText(l.ch, l.x, l.y + up[l.font]); }
+      };
+      const dist = await measure(W, H, write), both = new Float32Array(W * H * 2); for (let i = 0; i < W * H; i++) both[i * 2] = dist[i] / k;
+      if (letters.some((l) => l.second)) {   // the second clause is painted in its own colour
+        const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); write(x, true);
+        const d = x.getImageData(0, 0, W, H).data; for (let i = 0; i < W * H; i++) both[i * 2 + 1] = d[i * 4 + 3] ? 1 : 0;
+      }
+      return { off: [x0, y0], rect: [b.left + scrollX + x0, b.top + scrollY + y0, w, h], tex: texture(gl, { w: W, h: H, internal: gl.RG16F, format: gl.RG, type: gl.FLOAT, data: both }), size, free() { gl.deleteTexture(this.tex.t); } };
     },
     draw(frame, cuts) {
       if (!cuts.length) return; const u = prog.use(); frame.uniforms(u);

@@ -34,11 +34,11 @@ float door(vec3 p, vec3 s, float px){
 vec3 roof(vec3 p, vec3 s, float y){ float t=(y-p.y)/max(s.y,.01); return vec3(p.xz+s.xz*t,t); }`;
 
 LIGHT.disc = /* glsl */`${DOOR}
-float roofAt(vec3 p, vec3 s, float px){ if(p.y>29.9) return 0.; vec3 q=roof(p,s,30.); return opens(inRound(q.xy,vec2(210.,-230.),58.),q.z,px); }
+float roofAt(vec3 p, vec3 s, float px){ if(p.y>29.9) return 0.; vec3 q=roof(p,s,30.); return opens(inRound(q.xy,vec2(240.,-330.),60.),q.z,px); }
 float sunAt(vec3 p, vec3 n, vec3 s, float px){ p+=n*.4; if(p.z>-.1) return 1.; return min(1.,door(p,s,px)+roofAt(p,s,px)); }
 // length of the line of sight that lies inside the slanting column of light
 #define AIR
-float airAlong(vec3 a, vec3 b, vec3 s){ vec2 q=roof(a,s,30.).xy-vec2(210.,-230.), d=roof(b,s,30.).xy-vec2(210.,-230.)-q; float A=dot(d,d), B=dot(q,d), C=dot(q,q)-58.*58., D=B*B-A*C; if(D<=0.) return 0.;
+float airAlong(vec3 a, vec3 b, vec3 s){ vec2 q=roof(a,s,30.).xy-vec2(240.,-330.), d=roof(b,s,30.).xy-vec2(240.,-330.)-q; float A=dot(d,d), B=dot(q,d), C=dot(q,q)-60.*60., D=B*B-A*C; if(D<=0.) return 0.;
   D=sqrt(D); return max(0.,min(1.,(-B+D)/A)-max(0.,(-B-D)/A))*length(b-a)*.00062; }`;
 
 LIGHT.order = /* glsl */`${DOOR}
@@ -68,13 +68,15 @@ float sunAt(vec3 p, vec3 n, vec3 s, float px){ p+=n*.4; if(p.z>-.1||s.z<=.01) re
   if(s.x<-.001&&p.x>-24.){ float a=(p.x+24.)/-s.x; vec3 q=p+s*a; v*=max(opens(q.y-300.,a,px),step(-60.,q.z)); }
   return v; }`;
 
+// one upright cut in the side wall; `off` says how far from its middle a ray passes through that wall
 LIGHT.blade = /* glsl */`${DOOR}
-float roofAt(vec3 p, vec3 s, float px){ if(p.y>29.9) return 0.; vec3 a=roof(p,s,30.); float w=max(a.z*DISC,px*.6); return max(0.,cover((a.x-204.)/w)-cover((a.x-213.)/w))*opens(inRect(a.xy,vec4(-1e3,-512.,1e3,-68.)),a.z,px); }
-float sunAt(vec3 p, vec3 n, vec3 s, float px){ p+=n*.4; if(p.z>-.1) return 1.; return min(1.,door(p,s,px)+roofAt(p,s,px)); }
+float off(vec3 p, vec3 s){ return p.z+s.z*(300.-p.x)/s.x+276.; }
+float slit(vec3 p, vec3 s, float px){ if(s.x<.02||p.x>299.9) return 0.; float t=(300.-p.x)/s.x, k=s.x/length(s.xz), w=max(t*DISC,px*.7), d=off(p,s)*k; return max(0.,cover((d+6.*k)/w)-cover((d-6.*k)/w))*opens(30.-p.y-s.y*t,t,px); }
+float sunAt(vec3 p, vec3 n, vec3 s, float px){ p+=n*.4; if(p.z>-.1) return 1.; return min(1.,door(p,s,px)+slit(p,s,px)); }
 #define AIR
-// one thin sheet: brightest where the line of sight runs along it
-float airAlong(vec3 a, vec3 b, vec3 s){ vec3 qa=roof(a,s,30.), qb=roof(b,s,30.); float d=qb.x-qa.x; d=abs(d)<.5?.5:d; float t0=(204.-qa.x)/d, t1=(213.-qa.x)/d; if(t0>t1){ float t=t0; t0=t1; t1=t; }
-  float f=max(0.,min(t1,1.)-max(t0,0.)), z=mix(qa.y,qb.y,clamp(.5*(t0+t1),0.,1.)); return f*smoothstep(-518.,-500.,z)*smoothstep(-62.,-84.,z)*length(b-a)*.0052; }`;
+// one thin sheet of lit air behind the cut
+float airAlong(vec3 a, vec3 b, vec3 s){ if(s.x<.02) return 0.; float da=off(a,s), d=off(b,s)-da; d=abs(d)<.5?.5:d; float t0=(-6.-da)/d, t1=(6.-da)/d; if(t0>t1){ float t=t0; t0=t1; t1=t; }
+  float f=max(0.,min(t1,1.)-max(t0,0.)); vec3 m=mix(a,b,clamp(.5*(t0+t1),0.,1.)); m+=s*(300.-m.x)/s.x; return f*smoothstep(34.,10.,m.y)*length(b-a)*.0050; }`;
 
 // The hall: a row of piers under a deep wall, a ceiling, then open sky.
 LIGHT.hall = /* glsl */`

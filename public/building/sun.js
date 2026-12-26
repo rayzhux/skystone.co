@@ -37,7 +37,7 @@ export function lightAt(t) {
   for (const c of ['sun', 'sky', 'gnd']) out[c] = mix3(A[c], B[c], k);
   // the eye adapts: hold a sunlit wall near the same brightness all day, and let dawn be dim
   const wall = Math.max(0, dir[2]) * out.sun[1] + out.sky[1] * .576 + out.gnd[1] * .5;
-  out.exposure = .98 / Math.pow(Math.max(wall, .16), .86);
+  out.exposure = .98 / Math.pow(Math.max(wall, .16), .86) * (1 - .13 * pm * clamp((10 - alt) / 9));   // and let the evening be rich, not bright
   for (const c of ['low', 'high']) out[c] = mix3(mix3(A[c][0], A[c][1], pm), mix3(B[c][0], B[c][1], pm), k).map((v) => v * 1.12 / out.exposure);
   return out;
 }

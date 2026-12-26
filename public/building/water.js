@@ -40,7 +40,7 @@ export function makeWater(gl) {
     draw(frame, r, edge) {
       const y = -r.room.d.water, [x0, x1, z1, z0] = r.room.d.pool;
       body ||= mesh(gl, { pos: Float32Array.from([x0, y, z1, x1, y, z1, x1, y, z0, x0, y, z0]), idx: [0, 1, 2, 0, 2, 3] });
-      const u = prog.use(); frame.uniforms(u); gl.uniform4f(u.uAt, r.box[0], -r.box[1], r.s, 0); bind(gl, 3, img, u.uMirrorImage); gl.uniform2f(u.uSize, gl.canvas.width, gl.canvas.height);
+      const u = prog.use(); frame.uniforms(u); gl.uniform4f(u.uAt, r.at[0], -r.at[1], r.s, 0); bind(gl, 3, img, u.uMirrorImage); gl.uniform2f(u.uSize, gl.canvas.width, gl.canvas.height);
       gl.uniform1f(u.uEdge, edge);
       body.draw();
     },
