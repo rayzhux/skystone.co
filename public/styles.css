@@ -196,7 +196,12 @@ html:not(.js) .process-in, .no-stone .process-in { position: static; min-height:
 .page-missing .page-wall { height: clamp(180px, 40svh, 460px); }
 
 /* ------------------------------------------------------------------ laptops with little height, tablets */
-@media (max-width: 1179px) {
+@media (max-width: 1179px) and (min-width: 1000px) {
+  .disciplines { column-gap: 16px; }
+  .disciplines h3 { font-size: 1.1875rem; }
+  .disciplines p { font-size: .9375rem; }
+}
+@media (max-width: 999px) {
   .disciplines { display: block; margin-top: 48px; }
   .disciplines li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); grid-template-rows: auto 1fr; gap: .5rem clamp(24px, 4vw, 56px); padding-bottom: 72px; }
   .disciplines .stone { grid-area: 1 / 1 / 3 / 2; height: clamp(200px, 28vw, 300px); }

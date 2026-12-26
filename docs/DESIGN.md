@@ -68,14 +68,15 @@ In order down the page:
 1. **Opening.** Headline and buttons on the left; on the right the wall, which runs to the edge of the screen. The
    caption tells the time in Dubai. On phones the wall comes first and the headline stands in its light.
 2. **Practice.** The words move past while the wall stays.
-3. **Services.** The wall comes down and opens into five slabs, one above each discipline.
+3. **Services.** The wall comes down and opens into five slabs, one above each discipline. Where the disciplines are a
+   list, each slab swings round to face the visitor as it comes up.
 4. **Process.** One long horizon in four lengths, held on the screen while the light and a seam of gold travel along
    it. Stages still to come are set in the second ink.
 5. **Clients.** A table whose lines are slabs, cut very thin.
 6. **Contact.** Words on the stone itself, always at sunset, with the email address as the main button.
 7. **Footer.** In the last of the light: the name, the line, the disclaimer, the legal name and the privacy link.
 
-The gutter is `clamp(20px, 5vw, 76px)` and the widest measure is 1560 px. Below 1180 px the disciplines become a list,
+The gutter is `clamp(20px, 5vw, 76px)` and the widest measure is 1560 px. Below 1000 px the disciplines become a list,
 below 960 px the menu folds away, below 860 px the page is one column, and below 600 px everything stacks. Each section
 has its own `scroll-margin-top`, so that the menu lands on the words and not on the air above them.
 

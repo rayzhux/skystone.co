@@ -10,7 +10,8 @@ libraries, no image files (apart from the fallback stills) and no build step.
   the stone. So the words stand in coloured light, and stay plain dark text on white.
 - **One wall, five disciplines.** The opening wall is five slabs standing tight together. As the services arrive it
   comes down beside the heading, the slabs swing open like doors, slide along, and each one turns into the figure of
-  its discipline. That is the one long movement of the page; everything else is quiet.
+  its discipline. That is the one long movement of the page; everything else is quiet. On phones and upright tablets
+  the five are one under the other, so each comes up turned to the side, swings round to face you and becomes its figure.
 - **It is always now in Dubai.** The position of the sun sets the colours, where the light sits in the stone and which
   way it falls. Further down the page it is later, and the contact section is always lit by the coming sunset.
 

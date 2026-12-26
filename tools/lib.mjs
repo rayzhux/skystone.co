@@ -74,6 +74,7 @@ export async function openStone(browser, url, { path: at = '/', query = 'nointro
   page.on('console', (m) => { if (m.type() === 'error' || /GL_INVALID|INVALID_(OPERATION|VALUE|ENUM)/.test(m.text())) { if (errors) errors.push(m.text()); else console.error(m.text()); } });
   await page.goto(`${url}${at}?stepped&${query}`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.__stone, null, { timeout: 60000 });
+  await page.addStyleTag({ content: '.stage canvas { transition: none !important; }' });   // or a picture taken at once would catch it fading in
   await page.evaluate(async () => { await document.fonts.ready; window.__stone.layout(); });
   return { page, context: ctx };
 }

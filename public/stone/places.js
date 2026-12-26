@@ -75,9 +75,13 @@ export function createPlaces() {
         ...it, wy: h * k, to: i + 1, t: m, turn: 0.86 * Math.sin(Math.PI * clamp((t - 0.30 - i * 0.03) / 0.56)) ** 2 + facing * x, light: 0.16 * g * x, sun: [mix(sun[0], heart[0], m), mix(sun[1], heart[1], m)], power: mix(0.78, 0.5, m),
       });
     }
+    // one under the other, they cannot travel; each swings round to face you as it comes up, and turns into its discipline
     if (!row) S.forEach((s, i) => {
-      const k = 1 / Math.max(480, s[3] * 1.8), wx = 1.3 * i, wy = s[3] * k;
-      put(now, `slab${i}`, s, { wx, wy, k, from: i + 1, light: 0.16 * glow(slabs[i], now), sun: [wx + (s[2] / 2 + HEART[i][0] * s[3]) * k, HEART[i][1] * wy], power: 0.5 });
+      const k = 1 / Math.max(480, s[3] * 1.8), wx = 1.3 * i, wy = s[3] * k, e = now.calm ? 1 : smooth(now.vh * 1.04, now.vh * 0.52, s[1]);
+      put(now, `slab${i}`, s, {
+        wx, wy, k, to: i + 1, t: smooth(0.15, 0.95, e), turn: 0.95 * (1 - e), light: 0.16 * glow(slabs[i], now),
+        sun: [wx + (s[2] / 2 + HEART[i][0] * s[3]) * k, HEART[i][1] * wy * smooth(0, 0.8, e)], power: 0.5,
+      });
     });
   }
 

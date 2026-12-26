@@ -40,7 +40,8 @@ void main(){
     float to = c * (uMiddle.x - mid.x) - s * AWAY;          // which of its sides can be seen from here, if any
     vec2 e = uPart == 1 ? vec2(step(0., to), q.y) : vec2(q.y, step(mid.y, uMiddle.y));
     vShow = (uPart == 1 ? abs(to) - size.x * .5 : abs(uMiddle.y - mid.y) - size.y * .5) * THICK / AWAY;
-    vL = e * size + (uPart == 1 ? vec2(0., q.y * 3. - 1.5) : vec2(q.y * 3. - 1.5, 0.));
+    float over = q.y * 3. - 1.5, under = (1. - q.x) * 1.2;  // it starts a pixel under the face: nothing shines through the joint
+    vL = e * size + (uPart == 1 ? vec2((1. - 2. * e.x) * under / max(c, .3), over) : vec2(over, (1. - 2. * e.y) * under));
     vIn = q.x * 1.2;
     if (vShow <= 0.) { gl_Position = vec4(-9., -9., 0., 1.); return; }
   }
