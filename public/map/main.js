@@ -63,15 +63,17 @@ function start(gl) {
   }
 
   // ---- the size of the drawing: never coarser than the screen's own points, finer where the machine can keep up
-  let dpr = Math.min(devicePixelRatio || 1, 2), slow = 0, frames = 0;
+  let dpr = Math.min(devicePixelRatio || 1, 2), light = false, slow = 0, frames = 0;
   function fit() { const w = Math.round(page.vw * dpr), h = Math.round(page.vh * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
-  /** Steps down when frames come late. A machine that cannot keep up even at the coarsest size is given the still pictures. */
+  /** Steps down when frames come late: fewer points, then a looser grid. A machine that still cannot keep up is given the
+      still pictures. */
   function pace(ms) {
     if (ms > 400) return;
     frames++; slow = mix(slow, ms, frames < 8 ? 0.3 : 0.1);
     if (frames < 14) return;
     if (slow > 27 && dpr > 1) { dpr = Math.max(1, dpr - (slow > 45 ? 1 : 0.5)); frames = 0; slow = 0; fit(); }
-    else if (slow > 95 && dpr <= 1 && frames > 34 && !params.has('map')) stop();
+    else if (slow > 27 && dpr <= 1 && !light) { light = true; e.coarser(); frames = 0; slow = 0; }
+    else if (slow > 95 && light && frames > 34 && !params.has('map')) stop();
   }
 
   // ---- the opening: the name lies in the water, then re-forms as the coast
@@ -205,7 +207,7 @@ function start(gl) {
   if (opening) { land('name'); land('coast'); } else sheets().shown.forEach((run) => need(page.stops[at(place, run).a].plate));
   asleep = params.has('hold');    // for the tools: ?hold draws nothing until it is told to, and then exactly one frame
   window.__map = {
-    engraver: e, plates, page, state: () => ({ dpr, slow, opening: opening && { ...opening }, place, drawn, stopped: !!stop.done }),
+    engraver: e, plates, page, state: () => ({ dpr, light, slow, opening: opening && { ...opening }, place, drawn, stopped: !!stop.done }),
     ready: () => e.compiled && sheets().shown.every((run) => { const k = at(scrollY + page.vh / 2, run); return [k.a, k.b].every((i) => { const p = page.stops[i].plate; need(p); return ready(p) && (!p.look.stars || e.heavens); }); }),
     paint: (seconds, begin) => { if (begin) opening = { ...begin }; else if (params.has('hold')) opening = null; measure(box); fit(); place = scrollY + page.vh / 2; time = seconds ?? time; last = moved = performance.now(); draw(last); },
   };
@@ -213,6 +215,6 @@ function start(gl) {
 }
 
 if (canvas) {
-  const gl = params.has('stills') ? null : open(canvas);
+  const gl = params.has('stills') || !('DecompressionStream' in window) ? null : open(canvas);
   if (gl) start(gl); else stills(box);
 }

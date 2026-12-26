@@ -46,12 +46,19 @@ export class Engraver {
     for (let j = 0, k = 0; j < m; j++) for (let i = 0; i < m; i++) { at[k++] = all[i]; at[k++] = all[j]; }
     for (let j = 0, k = 0; j < m - 1; j++) for (let i = 0; i < m - 1; i++) { const a = j * m + i; index[k++] = a; index[k++] = a + 1; index[k++] = a + m; index[k++] = a + 1; index[k++] = a + m + 1; index[k++] = a + m; }
     const vao = gl.createVertexArray();
+    const points = gl.createBuffer(), corners = gl.createBuffer();
     gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, at, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, points); gl.bufferData(gl.ARRAY_BUFFER, at, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, corners); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return { vao, count: index.length };
+    return { n, vao, count: index.length, buffers: [points, corners] };
+  }
+  /** Half as many steps each way, for a machine that finds the full grid heavy. The lines stay as fine: only the land's outline is simpler. */
+  coarser() {
+    const { gl, mesh: { n, vao, buffers } } = this;
+    this.mesh = this.grid(n >> 1);
+    gl.deleteVertexArray(vao); buffers.forEach((b) => gl.deleteBuffer(b));
   }
 
   /** Whether the graphics driver has finished with the shaders; until then drawing would hold the page up. */

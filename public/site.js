@@ -86,9 +86,9 @@ look();
 
 // a title in the key brings its landscape up
 items.forEach((li, i) => $('button', li).addEventListener('click', () => {
-  if (flowing.matches) return;
-  const r = steps[i].getBoundingClientRect();
-  scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2 });
+  // in one column a discipline has its own screen, with its words at the foot
+  const r = (flowing.matches ? li : steps[i]).getBoundingClientRect();
+  scrollTo({ top: scrollY + (flowing.matches ? r.bottom - innerHeight : r.top + r.height / 2 - innerHeight / 2) });
 }));
 
 // ---------------------------------------------------------------- office hours (Dubai, GST)

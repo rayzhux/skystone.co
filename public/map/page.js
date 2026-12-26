@@ -9,11 +9,13 @@ import { clamp, mix } from './camera.js';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const plates = Object.fromEntries(PLATES.map((p) => [p.id, p]));
 export const flowing = matchMedia('(max-width: 899px)');
-export const page = { vw: innerWidth, vh: innerHeight, tall: 0, stops: [], runs: [] };
+export const page = { vw: innerWidth, vh: innerHeight, tall: 0, bar: 42, stops: [], runs: [] };
 
 /** Reads the page: the stretches in order, and the runs of them that share a tone. */
 export function measure(box) {
   page.vw = box.clientWidth; page.vh = box.clientHeight; page.tall = page.vw < page.vh * 0.8 ? page.vw / page.vh : 0;
+  const name = nav?.querySelector('.wordmark')?.getBoundingClientRect();
+  if (name) page.bar = name.top + name.height / 2;          // the height at which the menu needs to be readable
   // beside the key to the disciplines the stretches are empty steps; in one narrow column each discipline carries its own
   const wanted = flowing.matches ? '[data-plate]:not(.svc-step), [data-plate-flow]' : '[data-plate]';
   page.stops = $$(wanted).map((el) => { const r = el.getBoundingClientRect(); return { plate: plates[el.dataset.plate || el.dataset.plateFlow], top: r.top + scrollY, end: r.bottom + scrollY, quick: el.matches('.svc-step'), words: $('[data-pin]', el) }; });
@@ -74,7 +76,7 @@ let strip = '', cut = '';
 /** Gives the menu, the key and the place name the tone of the sheet they are over. `colours` are the sheets' own at the
     top of the screen; the place name adds its own box to `boxes` when it is showing. */
 export function tones({ shown, edges }, colours, boxes) {
-  const line = 42, under = shown.findIndex((r) => r.end > line), i = under < 0 ? shown.length - 1 : under;
+  const line = page.bar, under = shown.findIndex((r) => r.end > line), i = under < 0 ? shown.length - 1 : under;
   let c = colours[i], dark = shown[i].dark;
   for (const e of edges) { const m = covered(e, line); if (m > 0) c = c.map((v, k) => mix(v, e.ink[k], m)); if (m > 0.5) dark = e.dark; }
   tone(nav, dark);

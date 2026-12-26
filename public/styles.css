@@ -12,7 +12,9 @@
   --serif: 'Libre Caslon Display', 'Big Caslon', 'Baskerville', 'Times New Roman', serif;
   --sans: 'Geist', 'Helvetica Neue', Arial, sans-serif;
 
-  --pad: clamp(20px, 4.6vw, 84px);
+  --safe-top: env(safe-area-inset-top, 0px);          /* what a phone's own screen takes: the notch, the bar at the foot */
+  --safe-foot: env(safe-area-inset-bottom, 0px);
+  --pad: max(clamp(20px, 4.6vw, 84px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   --max: 1560px;
   --side: max(var(--pad), calc((100vw - var(--max)) / 2 + var(--pad)));   /* the same margin for what is not in a .wrap */
   --ease: cubic-bezier(0.16, 1, 0.3, 1);
@@ -90,7 +92,7 @@ html:not(.js) .map { position: absolute; height: 100vh; height: 100svh; }
   font-variant-numeric: tabular-nums; transition: opacity 180ms linear;
 }
 .place {
-  position: fixed; right: var(--side); bottom: 22px; z-index: 2; pointer-events: none;
+  position: fixed; right: var(--side); bottom: calc(22px + var(--safe-foot)); z-index: 2; pointer-events: none;
   font-size: 13px; line-height: 1.35; color: var(--fg-2); text-align: right; opacity: 0; transition: opacity 260ms linear;
 }
 .place.is-in { opacity: 1; }
@@ -111,7 +113,7 @@ main, .footer { position: relative; z-index: 1; }
 .btn:hover span { transform: translateX(5px); }
 
 /* ---------------------------------------------------------------- nav */
-.nav { position: fixed; inset: 0 0 auto 0; z-index: 50; display: flex; align-items: center; gap: 30px; padding: 18px var(--side) 14px; }
+.nav { position: fixed; inset: 0 0 auto 0; z-index: 50; display: flex; align-items: center; gap: 30px; padding: calc(18px + var(--safe-top)) var(--side) 14px; }
 /* words that scroll up under the menu are covered by a strip in the colour the map has there */
 .nav::before { content: ''; position: absolute; inset: 0 0 auto 0; z-index: -1; height: calc(100% + 34px); background: linear-gradient(to bottom, var(--strip, var(--paper)) 56%, transparent); background: linear-gradient(to bottom, var(--strip, var(--paper)) 52%, color-mix(in srgb, var(--strip, var(--paper)) 62%, transparent) 76%, transparent); pointer-events: none; }
 .wordmark {
@@ -207,7 +209,7 @@ main, .footer { position: relative; z-index: 1; }
 .contact-lede { max-width: 33em; margin-top: clamp(18px, 3vh, 30px); font-size: clamp(18px, 1.3vw, 21px); line-height: 1.5; color: var(--fg-2); text-wrap: pretty; }
 .contact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin-top: clamp(22px, 3.6vh, 36px); }
 .contact-actions .btn { font-size: 18px; min-height: 58px; padding: 15px 28px 17px; }
-.btn-quiet { padding: 8px 0; font-size: 16px; font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
+.btn-quiet { padding: 10px 0; font-size: 16px; font-weight: 500; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
 .btn-quiet:hover { color: var(--second); text-decoration-thickness: 2px; }
 .copy-status { min-width: 5em; font-size: 15px; color: var(--fg-2); }
 .contact-details { display: flex; flex-wrap: wrap; gap: 26px clamp(32px, 6vw, 110px); width: fit-content; margin-top: clamp(38px, 7vh, 74px); font-size: 16px; line-height: 1.55; }
@@ -216,7 +218,7 @@ main, .footer { position: relative; z-index: 1; }
 .office-status { color: var(--second); }
 
 /* ---------------------------------------------------------------- footer: the name as an island */
-.footer { display: flex; flex-direction: column; justify-content: flex-end; min-height: 128vh; padding: 0 0 26px; }
+.footer { display: flex; flex-direction: column; justify-content: flex-end; min-height: 128vh; padding: 0 0 calc(26px + var(--safe-foot)); }
 .footer-mark { position: absolute; left: 0; right: 0; top: 46vh; text-align: center; font-family: var(--serif); font-size: clamp(76px, 17vw, 300px); line-height: 1; letter-spacing: -0.03em; }
 .has-map .footer-mark, .has-stills .footer-mark { opacity: 0; }
 .footer-words { position: relative; }
@@ -229,7 +231,7 @@ main, .footer { position: relative; z-index: 1; }
 /* ---------------------------------------------------------------- phones and narrow windows: everything in one flow */
 @media (max-width: 899px) {
   body { font-size: 16.5px; }
-  .nav { gap: 14px; padding: 14px var(--pad) 10px; }
+  .nav { gap: 14px; padding: calc(14px + var(--safe-top)) var(--pad) 10px; }
   .wordmark { font-size: 27px; }
   .nav-cta { display: none; }
   .nav-menu { display: inline-flex; position: relative; z-index: 2; min-height: 44px; padding: 10px 0; align-items: center; font-size: 16px; font-weight: 500; color: var(--fg); }
@@ -241,8 +243,8 @@ main, .footer { position: relative; z-index: 1; }
   .nav.is-open .nav-links { opacity: 1; visibility: visible; transition: opacity 260ms linear; }
   .nav.is-open .wordmark { position: relative; z-index: 2; }
 
-  .hero { padding-bottom: max(34px, 5.4vh); }
-  .place { left: var(--pad); right: auto; bottom: 10px; text-align: left; font-size: 12.5px; }
+  .hero { padding-bottom: calc(max(34px, 5.4vh) + var(--safe-foot)); }
+  .place { left: var(--pad); right: auto; bottom: calc(10px + var(--safe-foot)); text-align: left; font-size: 12.5px; }
 
   .practice { padding: 52vh 0 46vh; }
   .practice-body { grid-template-columns: minmax(0, 1fr); gap: 26px; }
@@ -313,7 +315,7 @@ html:not(.js) .footer-mark { top: 16vh; }
 }
 
 /* ---------------------------------------------------------------- the smaller pages */
-.plain-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: 18px var(--pad); max-width: var(--max); margin: 0 auto; }
+.plain-top { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding: calc(18px + var(--safe-top)) var(--pad) 18px; max-width: var(--max); margin: 0 auto; }
 .plain-back { font-size: 15px; font-weight: 500; text-underline-offset: 5px; }
 .plain { position: relative; z-index: 1; max-width: var(--max); margin: 0 auto; padding: clamp(60px, 13vh, 150px) var(--pad) 90px; }
 .plain-head { width: fit-content; }

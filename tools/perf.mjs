@@ -1,40 +1,46 @@
-// Render cost of the film at a few moments, in milliseconds per frame (GPU-synchronised), for three device
-// profiles. The frame budget is 16.7 ms; the page also lowers its resolution on its own when frames run long.
+// What the map costs to draw, in milliseconds a frame, for three kinds of screen: every landscape on its own, and the
+// two places where an edge between paper and night needs two landscapes at once. The graphics card is waited for, so
+// the figures are the whole cost. A smooth page has 16.7 ms; the page also lowers its own resolution when frames run
+// long.
 //
-// Usage: node tools/perf.mjs [base-url]
+//   node tools/perf.mjs [base-url] [laptop] [desktop] [phone]      (all three by default)
 import { base, launch } from './lib.mjs';
 
-const MOMENTS = [0.9, 1.6, 2.6, 3.6, 4.4, 5.6, 6.8, 7.6, 8.6, 9.6, 10.8, 11.8, 12.2, 13.5];
-const PROFILES = [
-  { name: 'laptop (Retina)', viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 },
-  { name: 'desktop 1080p', viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 },
-  { name: 'phone', viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
-];
+const SCREENS = {
+  laptop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 },
+  desktop: { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 },
+  phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true },
+};
+const asked = process.argv.slice(2), address = asked.find((a) => /^https?:/.test(a)), only = asked.filter((a) => SCREENS[a]);
 
-const server = await base(process.argv[2]);
-const browser = await launch();
-for (const p of PROFILES) {
-  const { name, ...opts } = p;
-  const ctx = await browser.newContext(opts);
-  const page = await ctx.newPage();
-  await page.goto(`${server.url}/?pause&t=0`, { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => window.__film && window.__film.ready, null, { timeout: 60000 });
-  const r = await page.evaluate((times) => {
-    const f = window.__film.film, gl = f.gl, px = new Uint8Array(4);
-    const out = {};
-    for (const t of times) {
-      for (let i = 0; i < 5; i++) { f.render(t); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
-      const s = performance.now();
-      for (let i = 0; i < 20; i++) { f.render(t + i * 0.001); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); }
-      out[t] = +((performance.now() - s) / 20).toFixed(1);
-    }
-    return { size: f.size, tier: f.tier, particles: f.particles, out };
-  }, MOMENTS);
-  const v = Object.values(r.out);
-  console.log(`${name.padEnd(16)} ${r.size.join('x').padEnd(10)} ${r.tier.padEnd(6)} ${String(r.particles).padStart(7)} particles  ` +
-    `avg ${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(1)} ms  worst ${Math.max(...v).toFixed(1)} ms`);
-  console.log('  ' + Object.entries(r.out).map(([t, ms]) => `${t}s ${ms}`).join(' · '));
-  await ctx.close();
+const server = await base(address), browser = await launch();
+for (const [name, screen] of Object.entries(SCREENS).filter(([k]) => !only.length || only.includes(k))) {
+  const context = await browser.newContext(screen), page = await context.newPage();
+  await page.goto(`${server.url}/?hold`, { waitUntil: 'load' });
+  await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
+  await page.waitForFunction(() => window.__map?.page.stops.length, null, { timeout: 60000 });
+  const places = await page.evaluate(() => {
+    const { stops, runs, vh } = window.__map.page;
+    return [...stops.map((s) => [s.plate.id, (s.top + s.end - vh) / 2]), ...runs.slice(1).map((r) => [`edge to ${stops[r.from].plate.id}`, stops[r.from].top - vh / 2])];
+  });
+  const results = [];
+  for (const [place, top] of places) {
+    await page.evaluate((y) => scrollTo(0, y), top);
+    await page.waitForFunction(() => window.__map.ready(), null, { timeout: 60000 });
+    const ms = await page.evaluate(() => {
+      const map = window.__map, gl = map.engraver.gl, point = new Uint8Array(4), wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, point);
+      map.paint(1); wait();                                                // the first frame also makes the landscape
+      const start = performance.now();
+      let n = 0;
+      do { map.paint(1 + ++n / 60); wait(); } while (n < 40 && performance.now() - start < 400);
+      return (performance.now() - start) / n;
+    });
+    results.push([place, ms]);
+  }
+  const size = await page.evaluate(() => { const c = window.__map.engraver.gl.canvas; return `${c.width} × ${c.height}`; }), all = results.map((r) => r[1]);
+  console.log(`${name}, ${size}: ${(all.reduce((a, b) => a + b, 0) / all.length).toFixed(1)} ms on average, ${Math.max(...all).toFixed(1)} at worst`);
+  console.log(`  ${results.map(([place, ms]) => `${place} ${ms.toFixed(1)}`).join(' · ')}`);
+  await context.close();
 }
 await browser.close();
 await server.close();

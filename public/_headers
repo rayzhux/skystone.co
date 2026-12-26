@@ -13,6 +13,21 @@
 /site.js
   Cache-Control: public, max-age=0, must-revalidate
 
+/map/*.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/map/land/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/map/key/*
+  Cache-Control: public, max-age=604800
+
+/map/stills/*
+  Cache-Control: public, max-age=604800
+
+/map/og.jpg
+  Cache-Control: public, max-age=604800
+
 /film/*
   Cache-Control: public, max-age=0, must-revalidate
 
