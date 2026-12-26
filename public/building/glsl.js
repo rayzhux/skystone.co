@@ -81,6 +81,9 @@ float hides(vec3 p, vec3 s, vec3 a, vec3 b, float px){
   // six silhouette edges: far plane of one axis against near plane of another
   return cover((tf.x-tn.y)*xy/w)*cover((tf.y-tn.x)*xy/w)*cover((tf.y-tn.z)*yz/w)*cover((tf.z-tn.y)*yz/w)*cover((tf.z-tn.x)*zx/w)*cover((tf.x-tn.z)*zx/w);
 }
+// a wing of the building beyond the edge of the page: only its shadow is seen, falling across the open wall
+uniform vec3 uWing[2]; uniform float uWingShade;
+float wing(vec3 p, float px){ return uWingShade>0.?1.-uWingShade*hides(p,uSun,uWing[0],uWing[1],px):1.; }
 // an upright column of radius r standing at c (x, z), from height y0 to y1
 float hidesColumn(vec3 p, vec3 s, vec2 c, float r, float y0, float y1, float px){
   vec2 d=s.xz, o=c-p.xz; float L=length(d), along=dot(o,d)/L; if(along<=0.) return 0.;

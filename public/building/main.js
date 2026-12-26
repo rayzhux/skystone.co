@@ -7,6 +7,9 @@
 //   data-carve               text to cut into the stone
 //   data-cast                an area whose data-block elements stand out of the wall and throw shadows (data-block="34 17" is
 //                            how far, on large screens and on small ones)
+//   data-wing="right .4 .7"  a wing of the building beyond that edge of the page, as tall as this element: how far it
+//                            stands out (as a share of the page's width) and how dark its shadow is; three more
+//                            numbers for phones, the last being the share of the element's height it covers
 //   data-dial                the sundial, with one data-hour element for each stage
 //   data-dark                the dark stone the building stands on
 //   data-sun="8.3"           the solar time when this element is in the middle of the window ("9.4@-.3 14.6@.3" for more)
@@ -33,8 +36,8 @@ const INK = [.072, .062, .054, .40, .125, .024];
 const BASE = [STONE, SUN, FLOOR, BRONZE, DARK, FINE].flat();
 const MOST_PIXELS = 9.6e6;
 
-const S = { vw: root.clientWidth, vh: innerHeight, t: 8.2, goal: 8.2, eye: [0, 0], lean: 0, look: [0, 0], quality: 1, scale: 1, clock: 0, wallTop: 0, path: [], pick: null, dawn: 1, wait: 0, rooms: [], cuts: [], blocks: [], dial: null, locked: q.has('t') ? +q.get('t') : null };
-let gl, sky, grain, wall, water, carver, rod, alive = false, raf = 0, last = 0, busy = 0, slow = 0, frames = 0;
+const S = { vw: root.clientWidth, vh: innerHeight, t: 8.2, goal: 8.2, eye: [0, 0], lean: 0, look: [0, 0], quality: 1, scale: 1, clock: 0, wallTop: 0, path: [], pick: null, dawn: 1, wait: 0, rooms: [], cuts: [], blocks: [], wings: [], dial: null, locked: q.has('t') ? +q.get('t') : null };
+let gl, sky, grain, wall, water, carver, rod, alive = false, raf = 0, last = 0, running = false;
 
 // ---------------------------------------------------------------- the name: a distance field for its shadows
 async function nameShape(g, d) {
@@ -66,6 +69,7 @@ function measurePage() {
     });
     const [x0, y0, x1, y1] = pageBox(el); return { rect: [Math.max(-10, x0 - 60), y0, Math.min(S.vw + 10, x1 + 60), y1], blocks: list };
   });
+  S.wings = $$('[data-wing]').filter(shown).map((el) => { const [side, ...n] = el.dataset.wing.split(' '), [out, dark, share = 1] = (S.vw < 760 ? n.slice(2) : n.slice(0, 2)).map(Number), [, y0, , y1] = pageBox(el), x = side === 'right' ? S.vw + 3 : -63; return { y: (y0 + y1) / 2, dark, box: [x, -lerp(y0, y1, share), 0, x + 60, -y0, out * S.vw] }; });
   const dial = $$('[data-dial]').find(shown); S.dial = null;
   if (dial) {
     const b = pageBox(dial), n = $$('[data-hour]').filter(shown).map((e) => { const c = pageBox(e); return (c[0] + c[2]) / 2; });
@@ -119,11 +123,12 @@ export function picture() {
   const P = [2 * D / (r - l), 0, 0, 0, 0, 2 * D / (t - b), 0, 0, (r + l) / (r - l), (t + b) / (t - b), -(f + n) / (f - n), -1, 0, 0, -2 * f * n / (f - n), 0];
   const vp = P.slice(); for (let i = 0; i < 4; i++) vp[12 + i] = -P[i] * eye[0] - P[4 + i] * eye[1] - P[8 + i] * eye[2] + P[12 + i];
   const slab = S.slab || [S.vw / Math.max(2, Math.round(S.vw / 300)), Math.max(300, S.vw / 6)], dawn = S.dawn >= 1 ? [-1e7, 1] : [lerp(-S.wallTop + 90, -S.vh - 420, smooth(S.dawn)), lerp(70, 210, S.dawn)];
+  const mid = sy + S.vh / 2, wing = S.wings.reduce((a, w) => (!a || Math.abs(w.y - mid) < Math.abs(a.y - mid) ? w : a), null);
   const fr = {
     L, base: BASE,
     uniforms(u) {
       gl.uniformMatrix4fv(u.uVP, false, vp); gl.uniform3fv(u.uEye, eye); gl.uniform3fv(u.uSun, L.dir); gl.uniform3fv(u.uSunC, L.sun); gl.uniform3fv(u.uSkyC, L.sky); gl.uniform3fv(u.uGndC, L.gnd);
-      gl.uniform1f(u.uExposure, L.exposure); gl.uniform1f(u.uTime, S.clock); gl.uniform2fv(u.uDawn, dawn); if (u.uBlock) gl.uniform2fv(u.uBlock, slab); if (u.uGrain) bind(gl, 0, grain.tex, u.uGrain);
+      gl.uniform1f(u.uExposure, L.exposure); gl.uniform1f(u.uTime, S.clock); gl.uniform2fv(u.uDawn, dawn); if (u.uWing) { gl.uniform3fv(u.uWing, wing ? wing.box : [0, 0, 0, 0, 0, 0]); gl.uniform1f(u.uWingShade, wing ? wing.dark : 0); } if (u.uBlock) gl.uniform2fv(u.uBlock, slab); if (u.uGrain) bind(gl, 0, grain.tex, u.uGrain);
     },
   };
   const bottom = top + S.H, seen = S.rooms.filter((o) => o.on && o.room && o.box[3] > top && o.box[1] < bottom); seen.forEach((o) => o.room.prepare(L));
@@ -178,11 +183,25 @@ function tick(now) {
 
   // keep up with the screen: lower the resolution while things move, and draw one full picture when they stop
   if (moving) {
-    frames++; busy = now; slow = lerp(slow, gap > 24 && gap < 400 ? 1 : 0, .08);
-    if (frames > 24 && slow > .55 && S.quality > .5 && !q.has('dpr')) { S.quality = Math.max(.5, S.quality * .8); slow = 0; frames = 0; }
+    if (running && !bringing && !q.has('dpr')) keepPace(gap);
+    if (!S.open) return;
     if (S.scale !== S.quality) size(S.quality);
     picture(); wake();
   } else if (S.scale !== 1 && !S.pool) { size(1); picture(); } else picture();
+  running = moving;
+}
+// Ten pictures at a time: if they come too slowly, go straight to a resolution that should do. After a long smooth
+// stretch try a finer one again, but not for ever: a device that has fallen back three times stays where it is.
+// Where even the coarsest is hopeless, the page changes to its still pictures.
+const pace = []; let smoothRuns = 0, falls = 0, hopeless = 0;
+function keepPace(gap) {
+  const n = pace.push(gap); if (n < 10 && !(n > 2 && pace.reduce((a, b) => a + b) > 500)) return;
+  const mid = pace.sort((a, b) => a - b)[n >> 1], least = Math.max(.5, .62 / S.full); pace.length = 0;
+  if (mid > 25) {
+    smoothRuns = 0; if (S.quality > least) { falls++; S.quality = Math.max(least, S.quality * clamp(Math.sqrt(18 / mid), .4, .9)); }
+    else if (mid > 120 && ++hopeless > 3 && !q.has('live')) still('speed');
+  }
+  else if (mid < 19 && S.quality < 1 && falls < 3 && ++smoothRuns > 14) { smoothRuns = 0; S.quality = Math.min(1, S.quality * 1.2); }
 }
 
 function listen() {
@@ -223,8 +242,8 @@ async function build() {
   S.open = true; bring(); last = performance.now(); picture(); root.classList.add('built'); setTimeout(() => root.classList.remove('opening'), S.dawn < 1 ? 750 : 0); wake();   // the picture of the last moment before sunrise gives way to the real thing
 }
 
-// Without a graphics card, or when less motion is asked for, the page shows still pictures of the same rooms instead.
-export function still(why) { alive = S.open = false; root.classList.remove('built', 'opening'); root.classList.add('still'); root.dataset.still = why; $$('.is-cut').forEach((e) => e.classList.remove('is-cut')); $$('[data-label]').forEach((e) => { e.style.transform = ''; }); }
+// Without a graphics card (or with a hopelessly slow one), or when less motion is asked for, the page shows still pictures of the same rooms instead.
+export function still(why) { alive = S.open = false; root.classList.remove('built', 'opening'); root.classList.add('still'); root.dataset.still = why; canvas.width = canvas.height = 1; $$('.is-cut').forEach((e) => e.classList.remove('is-cut')); $$('[data-label]').forEach((e) => { e.style.transform = ''; }); }
 
 export function start() {
   if (!q.has('live') && matchMedia('(prefers-reduced-motion: reduce)').matches) return still('motion');

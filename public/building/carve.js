@@ -19,7 +19,7 @@ void main(){
     vec2 s=uSun.xy/uSun.z*deep; v=1.;
     for(int i=1;i<=8;i++){ float f=float(i)/8.; v=min(v,clamp((uSteep*look(vPg+s*f).r-deep*(1.-f))/(.30+.05*deep)+1.,0.,1.)); } }
   float open=1./(1.+deep*.045); vec3 ink=mix(uInk[0],uInk[1],step(.5,c.g))*(1.+(texture(uGrain,vPg/512.).r-.5)*.5);
-  vec3 light=(uSkyC*(.5763+.40*n.y)+uGndC*(.5-.40*n.y))*open+uSunC*max(dot(n,uSun),0.)*v*dawn(vPg.y);
+  vec3 light=(uSkyC*(.5763+.40*n.y)+uGndC*(.5-.40*n.y))*open+uSunC*max(dot(n,uSun),0.)*v*dawn(vPg.y)*wing(vec3(vPg,0.),px);
   o=vec4(film(ink*light),a);
 }`;
 

@@ -38,7 +38,7 @@ float engraved(vec2 q, float px){
 #endif
 void main(){
   float px=length(fwidth(vPg))*.7; Stone st=stoneAt(vec2(vPg.x,-vPg.y),uFace,.055); courses(vPg,px,st);
-  vec3 m=tilt(vec3(0,0,1),vec3(vPg,0.),vec2(vPg.x,-vPg.y),st.slope); float v=dawn(vPg.y), a=1.;
+  vec3 m=tilt(vec3(0,0,1),vec3(vPg,0.),vec2(vPg.x,-vPg.y),st.slope); float v=dawn(vPg.y)*wing(vec3(vPg,0.),px), a=1.;
 #ifdef CAST
   for(int i=0;i<8;i++){ if(i>=uCount) break; vec4 b=uBox[i]; float h=uTall[i];
     v*=1.-hides(vec3(vPg,0.),uSun,vec3(b.xy,0.),vec3(b.zw,h),px);
@@ -61,7 +61,7 @@ ${VIEW}${FILM}${STONE}${SHADE}${OPEN}
 centroid in vec3 vP; flat in vec3 vN; out vec4 o; uniform vec4 uRect; uniform vec3 uFace, uWallFace; uniform float uSmooth;
 void main(){
   vec3 n=vN; Stone st=stoneAt(n.z>.5?vec2(vP.x,-vP.y)+311.:abs(n.x)>.5?vec2(vP.z,-vP.y):vec2(vP.x,vP.z),uFace,.04*(1.-uSmooth)); st.albedo=mix(st.albedo,uFace,uSmooth*.72);
-  vec3 wall=uWallFace*openLight(vec3(0,0,1),1.,1.), e; float v=dawn(vP.y);
+  vec3 wall=uWallFace*openLight(vec3(0,0,1),1.,1.), e; float v=dawn(vP.y)*wing(vP,length(fwidth(vP))*.62);
   if(n.z>.5){ vec2 lo=vP.xy-uRect.xy, hi=uRect.zw-vP.xy; n.xy+=.85*(smoothstep(vec2(2.),vec2(0.),hi)-smoothstep(vec2(2.),vec2(0.),lo)); n=normalize(n); e=openLight(n,v,1.); }
   else e=uSkyC*max(n.y,0.)*.55+uGndC*max(-n.y,0.)*.5+(uSkyC*.32+uGndC*.25)*abs(n.x)+wall*.42*(n.y<-.5?.45:1.)+uSunC*max(dot(n,uSun),0.)*v;
   o=vec4(film(st.albedo*e),1.);
