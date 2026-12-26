@@ -63,6 +63,8 @@ polish, and gold in the joints and in one old crack.
 
 ## Looking after the visitor
 
+- **Fast scrolling.** The browser scrolls on between two frames of ours. So the canvas is taller than the screen, more of
+  it is drawn on the side the page is going to, and in a very fast scroll it is held to the screen.
 - **Slow machines.** If frames take longer than 21 ms, the canvas is drawn at a lower resolution, down to 45% each
   way. When nobody is moving it draws half as often, and it stops when the tab is hidden.
 - **A slow graphics driver.** The page never waits for the shaders. After 1.2 seconds pictures stand in, and the live

@@ -37,11 +37,11 @@ export function createPlaces() {
   function put(now, id, [x0, y, w0, h], { wx = 0, wy = 1, k = 1 / h, from = WALL, to = from, t = 0, light = 0, sun = [0, 0], here = 1, gold = -9, power = 0.78, reach = 1, long = 1, turn = 0 }) {
     const x = now.snap(x0), w = now.snap(x0 + w0) - x;       // edges on whole pixels, so every joint is as thin as the next
     if (n >= MOST || w < 0.5 || h < 0.5 || here <= 0) return;
-    if (y > now.vh + now.pad || y + h + h * long * now.ray[1] < -now.pad || x > now.w || x + w < 0) return;
+    if (y + now.pad > now.tall || y + h + h * long * now.ray[1] < -now.pad || x > now.w || x + w < 0) return;
     const under = !!hand?.to && hand.tx > x - 60 && hand.tx < x + w + 60 && hand.ty > y - 60 && hand.ty < y + h + 60;
     const size = w * Math.max(0, Math.min(y + h, now.vh) - Math.max(y, 0)) * (under ? 50 : 1);
     if (under) touched = true;
-    if (size > most) { most = size; main = { id, x, y }; }
+    if (size > most) { most = size; main = { id, x, y: y + now.pad }; }
     if (Math.abs(turn) < 1e-3) turn = 0; else turned = true;
     data.set([x, y + now.pad, w, h, wx, wy, k, turn, from, to, t, light, sun[0], sun[1], here, gold], n * STRIDE);
     // the line it stands on, as the eye sees it: level, until the slab turns

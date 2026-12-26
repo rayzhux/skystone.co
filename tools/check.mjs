@@ -88,6 +88,18 @@ async function processAndContact() {
   await show(page, '#contact');
   const worst = await contrast(page, '#contact h2, #contact .lede, #contact .btn-line, #contact dt, #contact dd');
   ok(worst[0] >= 4.5, 'the words on the contact wall stand out', `at least ${worst[0].toFixed(1)}:1, at “${worst[1]}”`);
+  // the same place seen at rest, during a scroll and during a very fast one: how far the canvas reaches past the screen, and what it shows
+  const views = await page.evaluate(() => {
+    const { now, step } = window.__stone, c = document.getElementById('stone'), gl = c.getContext('webgl2'), k = c.width / now.w, y = scrollY, w = c.width, h = Math.round(innerHeight * k);
+    const all = [[y - 400, y, y], [y - 40, y], [y - 400, y]].map((tops) => {
+      for (const top of tops) { scrollTo({ top, behavior: 'instant' }); step(1, 0); }
+      const px = new Uint8Array(w * h * 4), r = c.getBoundingClientRect();
+      gl.readPixels(0, c.height - Math.round(now.pad * k) - h, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return { px, held: c.classList.contains('held'), above: -r.top, below: r.bottom - innerHeight };
+    });
+    return all.map(({ px, ...it }) => ({ ...it, other: px.reduce((n, v, i) => n + (Math.abs(v - all[0].px[i]) > 3), 0) / px.length }));
+  });
+  ok(views[1].below > views[0].below + 40 && views[1].above > 0 && !views[1].held && views[2].held && views.every((s) => s.other < 1e-3), 'a scroll is drawn ahead of, and the picture stays the same', views.map((s) => `${Math.round(s.below)} px${s.held ? ' held' : ''}, ${(s.other * 100).toFixed(2)}% other`).join('; '));
   await page.click('[data-copy]');
   await page.waitForTimeout(100);
   ok(await page.evaluate(() => navigator.clipboard.readText()) === 'contact@skystone.co' && /copied/.test(await page.textContent('[data-copy-note]')), 'the address can be copied');

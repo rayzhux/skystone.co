@@ -33,23 +33,23 @@ function wake() {
 
   const noise = createNoise(gl), core = createCore(gl), slabs = createSlabs(gl), floor = createFloor(gl), fluid = createFluid(gl), places = createPlaces();
   core.cut(query.has('seed') ? +query.get('seed') : 7);
-  const now = { w: 1, vh: 1, pad: 0, dt: 0, time: 0, intro: 0, calm: calmly.matches, sun: [0, 0], ray: [0, 0.6, 0.05], eye: [0, 0], hour: query.has('h') ? +query.get('h') : null, snap: (x) => Math.round(x * scale) / scale };
+  const now = { w: 1, vh: 1, tall: 1, pad: 0, dt: 0, time: 0, intro: 0, calm: calmly.matches, sun: [0, 0], ray: [0, 0.6, 0.05], eye: [0, 0], hour: query.has('h') ? +query.get('h') : null, snap: (x) => Math.round(x * scale) / scale };
 
   // ------------------------------------------------------------ size
   const probe = Object.assign(document.createElement('div'), { style: 'position:fixed;top:0;height:100lvh;visibility:hidden;pointer-events:none' });
   document.body.append(probe);
   signal.addEventListener('abort', () => probe.remove());
   const stops = ['practice', 'services', 'process', 'clients', 'contact'].map((id) => document.getElementById(id)).filter(Boolean);
-  let quality = 1, scale = 1, tall = 1, marks = [], pixels = [1, 1];
+  let quality = 1, scale = 1, spare = 0, marks = [], pixels = [1, 1];
   function layout() {
     now.w = root.clientWidth;
     now.vh = probe.offsetHeight || innerHeight;
-    now.pad = Math.round(Math.min(130, now.vh * 0.13));      // drawn past the screen, so a fast scroll never outruns it
-    tall = now.vh + now.pad * 2;
-    scale = Math.min(devicePixelRatio || 1, tier.dpr, Math.sqrt(tier.pixels / (now.w * tall))) * quality;
-    pixels = [Math.round(now.w * scale), Math.round(tall * scale)];
-    canvas.style.height = `${tall}px`;
-    fluid.resize(now.w / tall);
+    now.pad = spare = Math.round(Math.min(130, now.vh * 0.13));      // drawn past the screen, above and below
+    now.tall = now.vh + spare * 2;
+    scale = Math.min(devicePixelRatio || 1, tier.dpr, Math.sqrt(tier.pixels / (now.w * now.tall))) * quality;
+    pixels = [Math.round(now.w * scale), Math.round(now.tall * scale)];
+    canvas.style.height = `${now.tall}px`;
+    fluid.resize(now.w / now.tall);
     marks = stops.map((el) => el.getBoundingClientRect().top + scrollY);
     awake = 1;
   }
@@ -99,7 +99,7 @@ function wake() {
   // ------------------------------------------------------------ the visitor
   const lean = { x: 0, y: 0, tx: 0, ty: 0 }, hand = { x: 0, y: 0, tx: 0, ty: 0, on: 0, to: 0 };
   const path = { x: 0, y: 0, on: false };    // where the hand was at the last step
-  let was = null, rolled = 0, at = scrollY, count = 0;
+  let was = null, rolled = 0, at = scrollY, fast = false, count = 0;
   let idle = 0, awake = 1;
   if (matchMedia('(hover: hover)').matches) {
     addEventListener('pointermove', (e) => {
@@ -125,27 +125,32 @@ function wake() {
       lean.x += (lean.tx - lean.x) * e; lean.y += (lean.ty - lean.y) * e;
       hand.x += (hand.tx - hand.x) * f; hand.y += (hand.ty - hand.y) * f; hand.on += (hand.to - hand.on) * e;
     }
+    // By the time this is on the screen the page has scrolled on, so more is drawn on the side it is going to. When it
+    // goes too fast for that, the canvas keeps to the screen instead: nobody sees the stone slip, but a bare strip shows.
+    const jump = scrollY - at, lead = Math.round(jump * 1.3);
+    at = scrollY;
+    fast = Math.abs(lead) > spare * 0.85;
+    now.pad = fast ? spare : spare - lead;
     now.eye = [now.w * (0.5 + 0.10 * lean.x), now.pad + now.vh * (0.5 + 0.08 * lean.y)];
     light(hourAt(Math.max(0, scrollY)) - (1 - now.intro) ** 3 * 5.5);
     count = places.lay(now, hand);
-    if (!now.calm) give(dt);
+    if (!now.calm) give(dt, jump);
   }
   // the stone gives under a hand, sways as the page rolls, and is carried along by the slab it is in
-  function give(dt) {
-    const jump = scrollY - at, slab = places.main;
-    at = scrollY;
+  function give(dt, jump) {
+    const slab = places.main, tall = now.tall;
     rolled += ((Math.abs(jump) < now.vh ? clamp(jump / now.vh / Math.max(dt, 1 / 120), -3, 3) : 0) - rolled) * (1 - Math.exp(-dt * 9));
     const shift = slab && was?.id === slab.id ? [(slab.x - was.x) / tall, (was.y - slab.y) / tall] : [0, 0];
     was = slab && { ...slab };
-    const x = hand.tx / tall, y = 1 - (hand.ty + now.pad) / tall;
-    if (hand.to && path.on && places.touched && (x !== path.x || y !== path.y)) fluid.push(path.x, path.y, x, y, dt);
+    const { tx: x, ty: y } = hand, uv = (x, y) => [x / tall, 1 - (y + now.pad) / tall];
+    if (hand.to && path.on && places.touched && (x !== path.x || y !== path.y)) fluid.push(...uv(path.x, path.y), ...uv(x, y), dt);
     Object.assign(path, { x, y, on: !!hand.to });
     fluid.step(Math.min(dt, 1 / 30), { shift, sway: [0, -0.16 * rolled] });
   }
   function render() {
     const top = scrollY - now.pad, n = count;
     const u = {
-      ...noise, ...core.uniforms, ...fluid.uniforms(), uTime: now.time % 9000, uPx: scale, uView: [now.w, tall], uMiddle: now.eye, uTall: now.vh, uRoom: now.room,
+      ...noise, ...core.uniforms, ...fluid.uniforms(), uTime: now.time % 9000, uPx: scale, uView: [now.w, now.tall], uMiddle: now.eye, uTall: now.vh, uRoom: now.room,
       uLean: [lean.x, lean.y], uHand: [hand.x, hand.y + now.pad, 150, 0.34 * hand.on],
     };
     // a canvas goes blank when its size is set, so that waits until there is something to draw on it at once
@@ -153,12 +158,13 @@ function wake() {
     if (n) slabs.begin(u, places.data, n);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    floor.draw({ uGlass: slabs.glass, uRects: places.rects, uFeet: places.feet, uThrow: places.thrown, uCount: n, uView: [now.w, tall], uRay: now.ray, uPage: PAGE });
+    floor.draw({ uGlass: slabs.glass, uRects: places.rects, uFeet: places.feet, uThrow: places.thrown, uCount: n, uView: [now.w, now.tall], uRay: now.ray, uPage: PAGE });
     if (n) slabs.draw(u, n, places.turned);
     // between two frames of ours the browser scrolls on. The canvas goes along with the words the slabs belong to, or
     // stays with the screen while the wall does, so neither is ever seen to slip.
-    canvas.classList.toggle('held', places.held);
-    canvas.style.transform = `translate3d(0, ${places.held ? -now.pad : top}px, 0)`;
+    const held = places.held || fast;
+    canvas.classList.toggle('held', held);
+    canvas.style.transform = `translate3d(0, ${held ? -now.pad : top}px, 0)`;
     root.classList.toggle('away', scrollY > now.vh * 0.3 || now.intro < 0.8);
     return n;
   }

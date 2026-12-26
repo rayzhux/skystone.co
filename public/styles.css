@@ -160,6 +160,7 @@ html:not(.js) .process-in, .no-stone .process-in { position: static; min-height:
 /* ------------------------------------------------------------------ contact: words on the stone itself */
 .contact { position: relative; color: #fff; scroll-margin-top: calc(-1 * var(--bar)); }
 .contact-stone { position: absolute; inset: 0; }
+.contact::before { content: ""; position: absolute; z-index: -2; inset: 200px 0 0; background: #241a26; }    /* under the canvas: the words never stand on white */
 .contact-in { position: relative; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 40px clamp(36px, 7vw, 120px); min-height: max(100svh, 640px); align-content: start; padding-block: calc(var(--bar) + 9svh) 34svh; }
 .contact h2 { font-size: clamp(2.75rem, 1rem + 5.2vw, 6.5rem); }
 .contact .lede { margin-top: 1.1em; max-width: 27em; }
@@ -266,4 +267,4 @@ html:not(.js) .process-in, .no-stone .process-in { position: static; min-height:
   .process-in { position: static; min-height: 0; padding-top: 0; }
   *, *::before, *::after { transition-duration: .01s !important; }
 }
-@media print { .stage, .bar { display: none; } .contact { color: var(--ink); } .process { height: auto; } }
+@media print { .stage, .bar, .contact::before { display: none; } .contact { color: var(--ink); } .process { height: auto; } }
