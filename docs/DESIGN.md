@@ -76,7 +76,8 @@ In order down the page:
 7. **Footer.** In the last of the light: the name, the line, the disclaimer, the legal name and the privacy link.
 
 The gutter is `clamp(20px, 5vw, 76px)` and the widest measure is 1560 px. Below 1180 px the disciplines become a list,
-below 960 px the menu folds away, below 860 px the page is one column, and below 600 px everything stacks.
+below 960 px the menu folds away, below 860 px the page is one column, and below 600 px everything stacks. Each section
+has its own `scroll-margin-top`, so that the menu lands on the words and not on the air above them.
 
 ## Motion
 

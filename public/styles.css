@@ -116,7 +116,7 @@ h1 { margin-top: .42em; font-size: min(clamp(2.5rem, 1rem + 3.35vw, 5rem), 9.4sv
 
 h2 { font-size: clamp(2.375rem, 1rem + 3.35vw, 4.75rem); }
 .lede { font-size: clamp(1.25rem, 1.08rem + .62vw, 1.6875rem); line-height: 1.42; letter-spacing: -.008em; }
-.practice { grid-area: 2 / 1; padding-block: 15svh 22svh; }
+.practice { grid-area: 2 / 1; padding-block: 15svh 22svh; scroll-margin-top: calc(var(--air) - 15svh); }      /* the menu lands on the words, not on the air above them */
 .practice .lede { margin-top: 1.5em; }
 .practice p + p { margin-top: 1.5em; }
 .practice p:not(.lede) { max-width: 35em; }
@@ -134,14 +134,14 @@ h2 { font-size: clamp(2.375rem, 1rem + 3.35vw, 4.75rem); }
 .disciplines p { margin-top: .6rem; line-height: 1.52; }
 
 /* ------------------------------------------------------------------ four stages, along one horizon */
-.process { height: 205svh; }
+.process { height: 205svh; scroll-margin-top: calc(-1 * var(--bar)); }
 .process-in { position: sticky; top: 0; display: grid; align-content: center; min-height: 100svh; padding-top: var(--bar); }
 .stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: clamp(32px, 6svh, 64px); }
 .stages .stone { height: clamp(200px, 34svh, 380px); }
 .stages .stone span { position: absolute; top: 16px; left: 18px; color: #fff; font-size: 1.5rem; font-weight: 400; font-variation-settings: "FLAR" 100; line-height: 1; }
 .stages h3 { margin-top: 1.6rem; }
 .stages p { margin-top: .55rem; }
-html:not(.js) .process, .no-stone .process { height: auto; padding-block: 12svh; }
+html:not(.js) .process, .no-stone .process { height: auto; padding-block: 12svh; scroll-margin-top: calc(28px - 12svh); }
 html:not(.js) .process-in, .no-stone .process-in { position: static; min-height: 0; padding-top: 0; }
 .stages :is(h3, p) { padding-right: clamp(18px, 2.4vw, 44px); transition: color .5s; }
 .stages .stone span { transition: opacity .5s; }
@@ -149,7 +149,7 @@ html:not(.js) .process-in, .no-stone .process-in { position: static; min-height:
 .stages .is-later .stone span { opacity: .62; }
 
 /* ------------------------------------------------------------------ clients: a table ruled in stone */
-.clients { padding-block: 20svh 22svh; }
+.clients { padding-block: 20svh 22svh; scroll-margin-top: calc(56px - 20svh); }
 .client-list { margin-top: clamp(40px, 8svh, 88px); }
 .client-list li { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .4em clamp(24px, 5vw, 88px); align-items: baseline; padding: clamp(26px, 4.4svh, 46px) 0 clamp(26px, 4.6svh, 48px); }
 .rule { position: absolute; left: 0; right: 0; top: 0; height: 5px; }
@@ -158,7 +158,7 @@ html:not(.js) .process-in, .no-stone .process-in { position: static; min-height:
 .client-list p { font-size: 1.125rem; line-height: 1.5; }
 
 /* ------------------------------------------------------------------ contact: words on the stone itself */
-.contact { position: relative; color: #fff; }
+.contact { position: relative; color: #fff; scroll-margin-top: calc(-1 * var(--bar)); }
 .contact-stone { position: absolute; inset: 0; }
 .contact-in { position: relative; display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 40px clamp(36px, 7vw, 120px); min-height: max(100svh, 640px); align-content: start; padding-block: calc(var(--bar) + 9svh) 34svh; }
 .contact h2 { font-size: clamp(2.75rem, 1rem + 5.2vw, 6.5rem); }
@@ -218,7 +218,7 @@ html:not(.js) .process-in, .no-stone .process-in { position: static; min-height:
   .menu-open .links { visibility: visible; opacity: 1; transition: opacity .25s; }
   .menu-open { overflow: hidden; }
   .stages { grid-template-columns: 1fr 1fr; gap: 40px 0; }
-  .process { height: auto; padding-block: 8svh; }
+  .process { height: auto; padding-block: 8svh; scroll-margin-top: calc(32px - 8svh); }
   .process-in { position: static; min-height: 0; padding-top: 0; }
   .stages .stone { height: 180px; }
 }
@@ -229,7 +229,7 @@ html:not(.js) .process-in, .no-stone .process-in { position: static; min-height:
   .hour { top: 14px; right: auto; left: var(--gutter); color: #fff; font-size: .875rem; }
   h1 { font-size: clamp(2.5rem, 6.6vw, 3.75rem); }
   .hero { min-height: 0; padding-block: clamp(26px, 5svh, 56px) 0; gap: clamp(26px, 4.4svh, 44px); }
-  .practice { padding-block: 116px 96px; }
+  .practice { padding-block: 116px 96px; scroll-margin-top: -80px; }
   .services h2 { max-width: none; }
   .contact-in { grid-template-columns: minmax(0, 1fr); padding-bottom: 30svh; }
   .details { grid-template-columns: 1fr 1fr; padding-top: 12px; }
@@ -254,10 +254,10 @@ html:not(.js) .process-in, .no-stone .process-in { position: static; min-height:
   .note { flex-basis: 100%; min-height: 1.6em; }
 }
 @media (max-width: 379px) { .bar-cta { display: none; } .menu { margin-left: auto; } }
-@media (max-height: 620px) and (min-width: 961px) { .process { height: auto; padding-block: 12svh; } .process-in { position: static; } }
+@media (max-height: 620px) and (min-width: 961px) { .process { height: auto; padding-block: 12svh; scroll-margin-top: calc(28px - 12svh); } .process-in { position: static; min-height: 0; padding-top: 0; } }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .process { height: auto; padding-block: 12svh; }
+  .process { height: auto; padding-block: 12svh; scroll-margin-top: calc(28px - 12svh); }
   .process-in { position: static; min-height: 0; padding-top: 0; }
   *, *::before, *::after { transition-duration: .01s !important; }
 }

@@ -40,15 +40,14 @@ function wake() {
   document.body.append(probe);
   signal.addEventListener('abort', () => probe.remove());
   const stops = ['practice', 'services', 'process', 'clients', 'contact'].map((id) => document.getElementById(id)).filter(Boolean);
-  let quality = 1, scale = 1, tall = 1, marks = [];
+  let quality = 1, scale = 1, tall = 1, marks = [], pixels = [1, 1];
   function layout() {
     now.w = root.clientWidth;
     now.vh = probe.offsetHeight || innerHeight;
     now.pad = Math.round(Math.min(130, now.vh * 0.13));      // drawn past the screen, so a fast scroll never outruns it
     tall = now.vh + now.pad * 2;
     scale = Math.min(devicePixelRatio || 1, tier.dpr, Math.sqrt(tier.pixels / (now.w * tall))) * quality;
-    const W = Math.round(now.w * scale), H = Math.round(tall * scale);
-    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    pixels = [Math.round(now.w * scale), Math.round(tall * scale)];
     canvas.style.height = `${tall}px`;
     fluid.resize(now.w / tall);
     marks = stops.map((el) => el.getBoundingClientRect().top + scrollY);
@@ -149,6 +148,8 @@ function wake() {
       ...noise, ...core.uniforms, ...fluid.uniforms(), uTime: now.time % 9000, uPx: scale, uView: [now.w, tall], uMiddle: now.eye, uTall: now.vh, uRoom: now.room,
       uLean: [lean.x, lean.y], uHand: [hand.x, hand.y + now.pad, 150, 0.34 * hand.on],
     };
+    // a canvas goes blank when its size is set, so that waits until there is something to draw on it at once
+    if (canvas.width !== pixels[0] || canvas.height !== pixels[1]) [canvas.width, canvas.height] = pixels;
     if (n) slabs.begin(u, places.data, n);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);

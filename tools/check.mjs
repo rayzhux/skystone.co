@@ -142,6 +142,24 @@ async function sizes() {
   ok(!spills.length, 'nothing spills sideways from 320 to 2200 px', spills.join(', '));
   await context.close();
 
+  // left to run by itself, it changes its own resolution, and people resize windows: that must never show an empty canvas
+  const ctx = await browser.newContext({ viewport: { width: 700, height: 500 } }), live = await ctx.newPage();
+  live.on('pageerror', (e) => errors.push(e.message));
+  await live.addInitScript(() => {
+    const proto = HTMLCanvasElement.prototype, own = Object.getOwnPropertyDescriptor(proto, 'width'), draw = WebGL2RenderingContext.prototype.drawArrays;
+    let empty = false;
+    window.__resized = window.__blank = window.__frames = 0;
+    Object.defineProperty(proto, 'width', { ...own, set(v) { own.set.call(this, v); if (this.id !== 'stone') return; empty = true; window.__resized++; queueMicrotask(() => { if (empty) window.__blank++; }); } });
+    WebGL2RenderingContext.prototype.drawArrays = function (...a) { if (!this.getParameter(this.FRAMEBUFFER_BINDING)) { empty = false; window.__frames++; } return draw.apply(this, a); };
+  });
+  await live.goto(`${BASE}/?h=11`, { waitUntil: 'load' });
+  await live.waitForFunction(() => document.documentElement.classList.contains('live'), null, { timeout: 30000 });
+  for (const width of [640, 760, 700]) { await live.setViewportSize({ width, height: 500 }); await live.waitForTimeout(500); }
+  await live.waitForFunction(() => window.__frames > 12, null, { timeout: 15000 }).catch(() => {});
+  const [resized, blank, frames] = await live.evaluate(() => [window.__resized, window.__blank, window.__frames]);
+  ok(frames > 12 && resized >= 3 && !blank, 'it runs by itself, and a new size never leaves it empty', `${frames} frames, ${resized} sizes, ${blank} empty`);
+  await ctx.close();
+
   const small = await openStone(browser, BASE, { query: 'nointro&h=11', viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true, errors }), p = small.page;
   await show(p, 0);
   await p.tap('[data-menu]');

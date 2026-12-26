@@ -92,7 +92,8 @@ export function createPlaces() {
     else q = clamp((now.vh * 0.72 - B[0][1]) / Math.max(1, B[3][1] - B[0][1] + h));
     if (row && P[1] <= 0 && P[1] + P[3] >= now.vh && P[3] > now.vh * 1.3) held = true;
     const at = mix(0.06, 0.94, q) * width * k, band = { k, wy, from: BAND, sun: [at, 0.01], gold: at, power: 0.55 };
-    const close = row && !now.calm ? smooth(now.vh * 1.02, now.vh * 0.40, B[0][1]) : 1;
+    // they have closed up by the time the page stops when it is sent to #process
+    const close = row && !now.calm ? smooth(now.vh * 1.02, Math.min(now.vh * 0.85, B[0][1] - P[1] + bar.offsetHeight + 8), B[0][1]) : 1;
     let x = 0;
     B.forEach((b, i) => {
       const off = (i - 1.5) * (1 - close) * 30;
