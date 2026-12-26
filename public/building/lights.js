@@ -116,7 +116,7 @@ vec3 rn(vec2 p){ vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*
 vec3 ripple(vec2 p, float t){ vec3 a=rn(p*.0105+vec2(t*.11,-t*.07)), b=rn(mat2(.8,-.6,.6,.8)*p*.024+vec2(-t*.16,t*.12)), c=rn(mat2(.6,.8,-.8,.6)*p*.055+vec2(t*.24,t*.19));
   return vec3(a.xy*.0105*46.+b.xy*.024*15.+c.xy*.055*4.2,a.z*.6+b.z*.3+c.z*.1); }
 // the same water seen from far away: slope (xy) of the ripples that are still larger than a pixel, and how many are not (z)
-vec3 ripple3(vec2 p, float t, float foot){ p.x*=.6; const vec3 F=vec3(.0062,.0155,.041); vec3 w=smoothstep(vec3(.55),vec3(.12),foot*F);
+vec3 ripple3(vec2 p, float t, float foot){ p.x*=.6; const vec3 F=vec3(.0062,.0155,.041); vec3 w=smoothstep(vec3(.30),vec3(.06),foot*F);
   vec3 a=rn(p*F.x+vec2(t*.07,-t*.05)), b=rn(mat2(.92,-.39,.39,.92)*p*F.y+vec2(-t*.12,t*.10)), c=rn(mat2(.8,.6,-.6,.8)*p*F.z+vec2(t*.2,t*.17));
   return vec3(a.xy*.40*w.x+b.xy*.20*w.y+c.xy*.10*w.z,1.-dot(w,vec3(.4,.35,.25))); }`;
 

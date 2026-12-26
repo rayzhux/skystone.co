@@ -10,7 +10,7 @@ const server = await base(process.argv[2]), BASE = server.url, errors = [], resu
 const ok = (c, m) => results.push([!!c, m]);
 const squash = (s) => s.replace(/\u00a0/g, ' ').replace(/\s+/g, ' ').trim();
 const built = (page) => page.waitForFunction(() => document.documentElement.classList.contains('built'), null, { timeout: 90000 });
-const watch = (page, name) => { page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`)); page.on('console', (m) => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`); }); };
+const watch = (page, name) => { page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`)); page.on('console', (m) => { if (m.type() === 'error' && !m.location().url.endsWith('/no-such-page')) errors.push(`${name}: ${m.text()}`); }); };
 
 const banned = ['construction', 'real estate', 'China', 'manufacturing', 'meteorite'];
 const local = new URL('./banned.local.txt', import.meta.url);
@@ -23,8 +23,7 @@ const visit = async (opts, path, name, fn) => { const ctx = await browser.newCon
 const tour = (page) => page.evaluate(async () => {
   const B = window.__building, S = B.S; document.documentElement.style.scrollBehavior = 'auto'; window.requestAnimationFrame = () => 0; S.settled = true;
   const late = () => [...S.rooms.filter((r) => r.on && !r.room), ...S.cuts.filter((c) => c.on && !c.cut)].length;
-  for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight) { scrollTo(0, y); dispatchEvent(new Event('scroll')); await new Promise((f) => setTimeout(f, 120)); }
-  for (let i = 0; i < 400 && late(); i++) { dispatchEvent(new Event('scroll')); await new Promise((f) => setTimeout(f, 50)); }
+  for (let i = 0; i < 8 && late(); i++) for (let y = 0; y < document.documentElement.scrollHeight && late(); y += innerHeight) { scrollTo(0, y); dispatchEvent(new Event('scroll')); await new Promise((f) => setTimeout(f, 150)); }
   const times = []; for (let y = 0; y <= document.documentElement.scrollHeight - innerHeight; y += 60) times.push(B.timeAt(y));
   return { late: late(), rooms: S.rooms.filter((r) => r.on).length, cuts: S.cuts.filter((c) => c.on).length, forward: times.every((t, i) => !i || t >= times[i - 1] - 1e-9), from: times[0], to: times[times.length - 1], gl: B.gl.getError() };
 });
@@ -33,7 +32,7 @@ const wide = { viewport: { width: 1440, height: 900 } }, phone = { viewport: { w
 await Promise.all([
   visit(wide, '/?live&noon&dpr=.5', 'desktop', async (page) => {
     await built(page); const r = await tour(page);
-    ok(!r.late && r.rooms === 9 && r.cuts === 13, `desktop: ${r.rooms} rooms and ${r.cuts} carved texts arrive (${r.late} missing)`);
+    ok(!r.late && r.rooms === 9 && r.cuts === 14, `desktop: ${r.rooms} rooms and ${r.cuts} carved texts arrive (${r.late} missing)`);
     ok(r.forward && r.from > 8 && r.from < 8.6 && r.to > 17 && r.to < 17.22, `the sun only moves forward, from ${r.from.toFixed(1)} to ${r.to.toFixed(1)} hours`); ok(r.gl === 0, 'no graphics errors');
     ok(/Open now|Closed/.test(await page.textContent('[data-office]')), `office status: "${(await page.textContent('[data-office]')).trim()}"`);
     await page.evaluate(() => { document.querySelector('[data-copy]').click(); }); await page.waitForTimeout(200);

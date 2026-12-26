@@ -8,12 +8,12 @@ ${VIEW}
 in vec3 aPos, aNor; in vec2 aUv, aTex; in float aMat;
 uniform vec4 uAt;            // page x, page y (up), scale
 uniform vec2 uMirror;        // 1 and the water level when drawing the reflection
-out vec3 vP, vN; out vec2 vUv, vTex; flat out int vMat;
+centroid out vec3 vP, vN; centroid out vec2 vUv, vTex; flat out int vMat;   // centroid: no light from beyond an edge
 void main(){ vP=aPos; vN=aNor; vUv=aUv; vTex=aTex; vMat=int(aMat+.5); vec3 p=aPos; if(uMirror.x>.5) p.y=2.*uMirror.y-p.y; gl_Position=uVP*vec4(uAt.xy+p.xy*uAt.z,p.z*uAt.z,1.); }`;
 
 const FS = (light) => /* glsl */`
 ${VIEW}${FILM}${STONE}${SHADE}
-in vec3 vP, vN; in vec2 vUv, vTex; flat in int vMat; out vec4 o;
+centroid in vec3 vP, vN; centroid in vec2 vUv, vTex; flat in int vMat; out vec4 o;
 uniform vec4 uAt; uniform vec2 uMirror; uniform float uFill; uniform sampler2D uLight; uniform vec3 uBase[6];
 ${light}
 vec3 soft(vec2 uv){            // cubic filtering, so the traced light has no visible grid

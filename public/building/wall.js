@@ -54,11 +54,11 @@ void main(){
 // A block: its front catches the light like the wall, its edges are eased, its sides see half the sky and half the wall
 const BLOCK_VS = /* glsl */`
 ${VIEW}
-in vec3 aPos, aNor; uniform vec4 uRect; uniform float uHigh_; out vec3 vP; flat out vec3 vN;
+in vec3 aPos, aNor; uniform vec4 uRect; uniform float uHigh_; centroid out vec3 vP; flat out vec3 vN;
 void main(){ vP=vec3(mix(uRect.xy,uRect.zw,aPos.xy),aPos.z*uHigh_); vN=aNor; gl_Position=uVP*vec4(vP,1.); }`;
 const BLOCK_FS = /* glsl */`
 ${VIEW}${FILM}${STONE}${SHADE}${OPEN}
-in vec3 vP; flat in vec3 vN; out vec4 o; uniform vec4 uRect; uniform vec3 uFace, uWallFace; uniform float uSmooth;
+centroid in vec3 vP; flat in vec3 vN; out vec4 o; uniform vec4 uRect; uniform vec3 uFace, uWallFace; uniform float uSmooth;
 void main(){
   vec3 n=vN; Stone st=stoneAt(n.z>.5?vec2(vP.x,-vP.y)+311.:abs(n.x)>.5?vec2(vP.z,-vP.y):vec2(vP.x,vP.z),uFace,.04*(1.-uSmooth)); st.albedo=mix(st.albedo,uFace,uSmooth*.72);
   vec3 wall=uWallFace*openLight(vec3(0,0,1),1.,1.), e; float v=dawn(vP.y);

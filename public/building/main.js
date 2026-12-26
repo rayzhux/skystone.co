@@ -5,7 +5,8 @@
 //   data-wall-top            the top edge of the wall; above it is open sky
 //   data-room="hall"         a room, seen through this element (data-focus="x y" says what to keep when it is cropped)
 //   data-carve               text to cut into the stone
-//   data-cast                an area whose data-block elements stand out of the wall and throw shadows
+//   data-cast                an area whose data-block elements stand out of the wall and throw shadows (data-block="34 17" is
+//                            how far, on large screens and on small ones)
 //   data-dial                the sundial, with one data-hour element for each stage
 //   data-dark                the dark stone the building stands on
 //   data-sun="8.3"           the solar time when this element is in the middle of the window ("9.4@-.3 14.6@.3" for more)
@@ -32,7 +33,7 @@ const INK = [.072, .062, .054, .40, .125, .024];
 const BASE = [STONE, SUN, FLOOR, BRONZE, DARK, FINE].flat();
 const MOST_PIXELS = 9.6e6;
 
-const S = { vw: root.clientWidth, vh: innerHeight, t: 8.2, goal: 8.2, eye: [0, 0], lean: 0, look: [0, 0], quality: 1, scale: 1, clock: 0, wallTop: 0, path: [], pick: null, dawn: 1, rooms: [], cuts: [], blocks: [], dial: null, locked: q.has('t') ? +q.get('t') : null };
+const S = { vw: root.clientWidth, vh: innerHeight, t: 8.2, goal: 8.2, eye: [0, 0], lean: 0, look: [0, 0], quality: 1, scale: 1, clock: 0, wallTop: 0, path: [], pick: null, dawn: 1, wait: 0, rooms: [], cuts: [], blocks: [], dial: null, locked: q.has('t') ? +q.get('t') : null };
 let gl, sky, grain, wall, water, carver, rod, alive = false, raf = 0, last = 0, busy = 0, slow = 0, frames = 0;
 
 // ---------------------------------------------------------------- the name: a distance field for its shadows
@@ -61,7 +62,7 @@ function measurePage() {
   }
   S.blocks = $$('[data-cast]').filter(shown).map((el) => {
     const list = [...el.querySelectorAll('[data-block]')].filter(shown).map((b) => {
-      const old = b._block || {}; return b._block = Object.assign(old, { el: b, box: pageBox(b), rest: +b.dataset.block, tall: old.tall ?? +b.dataset.block, face: FACE[b.dataset.stone || 'stone'], smooth: b.dataset.stone === 'sun' ? 1 : .3, label: b.querySelector('[data-label]') });
+      const old = b._block || {}, [deep, less = deep] = b.dataset.block.split(' '), rest = +(S.vw < 1000 ? less : deep); return b._block = Object.assign(old, { el: b, box: pageBox(b), rest, tall: old.tall ?? rest, face: FACE[b.dataset.stone || 'stone'], smooth: b.dataset.stone === 'sun' ? 1 : .3, label: b.querySelector('[data-label]') });
     });
     const [x0, y0, x1, y1] = pageBox(el); return { rect: [Math.max(-10, x0 - 60), y0, Math.min(S.vw + 10, x1 + 60), y1], blocks: list };
   });
@@ -103,7 +104,7 @@ async function bring() {
 }
 async function open(r) {
   const file = r.el.dataset.room, kind = file === 'name-tall' ? 'name' : file;
-  try { const room = await loadRoom(gl, LIGHTS, file, kind, kind === 'name' ? nameShape : null); while (!room.ready()) await new Promise((f) => setTimeout(f, 12)); r.room = room; r.show = S.settled && r.box[1] < scrollY + S.vh && r.box[3] > scrollY ? 0 : 1; measurePage(); wake(); } catch (e) { r.failed = true; console.error(file, e); }
+  try { const room = await loadRoom(gl, LIGHTS, file, kind, kind === 'name' ? nameShape : null); while (!room.ready()) await new Promise((f) => setTimeout(f, 12)); r.room = room; r.show = S.open && r.box[1] < scrollY + S.vh && r.box[3] > scrollY ? 0 : 1; measurePage(); wake(); } catch (e) { r.failed = true; console.error(file, e); }
 }
 async function carve(c) {
   const key = keyOf(c.el), old = c.cut, cut = await carver.cut(c.el); c.stale = false; c.key = key; if (!cut) { c.on = false; return; }
@@ -163,7 +164,7 @@ function wake() { if (!raf && S.open) raf = requestAnimationFrame(tick); }
 function tick(now) {
   raf = 0; if (!S.open) return; const gap = now - last, dt = Math.min(.05, gap / 1000 || .016); last = now;
   let moving = false; const go = (from, to, rate, eps) => { const k = to - from; if (Math.abs(k) < eps) return to; moving = true; return from + k * (1 - Math.exp(-dt * rate)); };
-  if (S.dawn < 1) { S.dawn = Math.min(1, S.dawn + dt / 3.6 * (scrollY > 40 ? 4 : 1)); moving = true; if (S.dawn >= 1) { S.settled = true; bring(); } }
+  if (S.dawn < 1) { S.wait -= dt; if (S.wait <= 0) S.dawn = Math.min(1, S.dawn + dt / 3.4 * (scrollY > 40 ? 4 : 1)); moving = true; if (S.dawn >= 1) { S.settled = true; bring(); } }
   // near the dial the hours belong to the reading of it: the pointer has less say there
   let say = 1; if (S.dial) { const c = (S.dial.rect[1] + S.dial.rect[3]) / 2 - scrollY - S.vh / 2; say = clamp(Math.abs(c) / S.vh - .35, 0, 1); }
   S.goal = S.pick ?? timeAt(scrollY) - S.look[0] * .62 * say;
@@ -218,8 +219,8 @@ async function build() {
   await Promise.all(['400 40px "Hedvig Letters Serif"', '400 17px Geist', '600 40px Geist'].map((f) => document.fonts?.load(f).catch(() => 0))); while (![grain, wall, carver, rod, water, sky].every((p) => p.ready())) await new Promise((f) => setTimeout(f, 12));
   grain.make(); measurePage();
   const first = S.rooms.find((r) => r.on && r.free); if (first && scrollY < S.vh) await open(first);
-  S.t = timeAt(scrollY); if (first && scrollY < 60 && S.locked == null && !q.has('noon')) { S.dawn = 0; S.t = 6.9; } else S.settled = true;
-  S.open = true; bring(); last = performance.now(); picture(); root.classList.add('built'); root.classList.remove('opening'); wake();
+  S.t = timeAt(scrollY); if (first && scrollY < 60 && S.locked == null && !q.has('noon')) { S.dawn = 0; S.wait = .8; S.t = 6.9; } else S.settled = true;
+  S.open = true; bring(); last = performance.now(); picture(); root.classList.add('built'); setTimeout(() => root.classList.remove('opening'), S.dawn < 1 ? 750 : 0); wake();   // the picture of the last moment before sunrise gives way to the real thing
 }
 
 // Without a graphics card, or when less motion is asked for, the page shows still pictures of the same rooms instead.
