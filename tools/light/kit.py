@@ -13,7 +13,7 @@ import mapbox_earcut as earcut
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TRACE = os.environ.get('TRACE', '/opt/bl/trace')
+TRACE = os.environ.get('TRACE', os.path.join(HERE, 'trace'))   # trace.cpp, compiled
 PAD = 2                                   # texels of margin round every chart, for smooth filtering
 # ---------------------------------------------------------------- the sun: Dubai, 21 December
 LAT, DEC = math.radians(25.2), math.radians(-23.44)

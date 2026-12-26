@@ -10,3 +10,5 @@ node_modules/
 exports/
 tools/*.local.txt
 __pycache__/
+tools/light/trace
+tools/light/*.ttf

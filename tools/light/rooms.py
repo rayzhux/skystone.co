@@ -4,7 +4,7 @@ import numpy as np
 from shapely.affinity import translate, scale as grow, affine_transform
 from kit import *
 
-FONT = os.environ.get('NAME_FONT', '/opt/bl/look/ttf/geist600.ttf')
+FONT = os.environ.get('NAME_FONT', os.path.join(HERE, 'geist600.ttf'))   # Geist at weight 600; docs/BUILDING.md says how to make it
 OUT = os.path.join(HERE, '..', '..', 'public', 'light')
 rings = lambda s: [[int(round(v * 10)) for xy in list(r.coords)[:-1] for v in xy] for p in parts(s) for r in [p.exterior, *p.interiors]]
 

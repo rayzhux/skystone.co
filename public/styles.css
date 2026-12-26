@@ -292,11 +292,21 @@ html:not(.built) .ground, html:not(.built) .footer { background: #17171A; }
 
 /* ---------------------------------------------------------------- paper and high contrast: words only */
 @media print, (forced-colors: active) {
-  .building, .hero::before, .nav, .name, [data-room] { display: none !important; }
-  .is-cut, .is-cut em, .ground, .footer, .contact-details dt, .footer-disclaimer, .footer-meta, .footer-meta a { color: CanvasText !important; }
+  .building, .hero::before, .name, [data-room], [data-wing]::before, body::before { display: none !important; }
+  .is-cut, .is-cut em, .ground, .footer, .contact-details dt, .office-status, .footer-disclaimer, .footer-meta, .footer-meta a { color: CanvasText !important; }
   html, body, .ground, .footer { background: Canvas !important; }
-  .stone-btn { border: 1px solid CanvasText; }
+  .stone-btn { border: 1px solid CanvasText; box-shadow: none; }
+  .door { display: block; }
   .dial { padding-top: 40px; }
+  .nav::before { background: Canvas; }
+}
+@media print {
+  .nav, .skip, .contact-actions .stone-btn:not(.stone-btn-sun) { display: none; }
+  section { break-inside: avoid-page; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition: none !important; }
 }
 @media (prefers-contrast: more) {
   :root { --ink-2: var(--ink); --paper-2: var(--paper); --earth: #6E2F08; }
