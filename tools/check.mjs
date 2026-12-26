@@ -109,8 +109,8 @@ const parts = {
     ok(weak.dpr >= 1 && weak.dpr < 2 && weak.late <= 2 * tick, `a weak graphics chip gets fewer points, and keeps up (${weak.dpr} for each pixel)`);
     const old = run(1, 30, (p) => (p.loose ? 40 : 60));
     ok(old.dpr === 1, 'an old machine keeps the map');
-    const none = run(2, 30, () => 300);
-    ok(none.stopped < 8, `a machine that cannot draw it is told so (after ${none.stopped?.toFixed(1)} s)`);
+    const none = [1, 2].map((finest) => run(finest, 30, () => 300).stopped);
+    ok(none[0] < 3 && none[1] < 6, `a machine that cannot draw it is told so (after ${none.map((s) => s?.toFixed(1)).join(' and ')} s)`);
   },
 
   // every landscape on the page is drawn, and the live loop runs through the opening to the coast

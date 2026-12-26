@@ -23,8 +23,10 @@ export class Pace {
     // eight very long waits in a row are enough to tell
     if (waits.length < 20 && !(waits.length >= 8 && waits.every((w) => w > HOPELESS))) return 'same';
     const slow = waits.sort((a, b) => a - b)[waits.length >> 1], { from } = this, step = Math.min(this.step, last);
+    // what the last step could make of it at best: as many times quicker as there are fewer points, and half as quick again for the grid
+    const best = step === last ? slow : slow / (1.5 * this.dpr ** 2);
     Object.assign(this, { slow, waits: [], from: null });
-    if (step === last && slow > HOPELESS) return 'hopeless';
+    if (best > HOPELESS) return 'hopeless';
     if (from && slow > from.slow * 0.85 && slow < HOPELESS) { this.late = slow * 1.35; return this.go(from.step); }
     if (slow < 20) this.late = LATE;
     if (slow <= this.late) {
