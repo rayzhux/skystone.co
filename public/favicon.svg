@@ -1,5 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0B0C10"/>
-  <text x="28" y="47" text-anchor="middle" font-family="Geist, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="700" font-size="44" letter-spacing="-2" fill="#F4F2EE">S</text>
-  <circle cx="48.5" cy="43" r="5" fill="#F2A65E"/>
+  <clipPath id="c"><rect width="64" height="64" rx="12"/></clipPath>
+  <g clip-path="url(#c)">
+    <rect width="64" height="64" fill="#10304f"/>
+    <ellipse cx="39" cy="68" rx="66" ry="46" fill="#2a6f80"/>
+    <ellipse cx="39" cy="68" rx="55" ry="37" fill="#b4472c"/>
+    <ellipse cx="39" cy="68" rx="44" ry="28.5" fill="#eeb565"/>
+    <ellipse cx="39" cy="68" rx="30" ry="19" fill="#fff3d8"/>
+  </g>
 </svg>

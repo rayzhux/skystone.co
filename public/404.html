@@ -2,32 +2,45 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <title>Page not found — Skystone Partners</title>
-  <meta name="theme-color" content="#0B0C10" />
+  <meta name="theme-color" content="#fbfbfa" />
   <meta name="robots" content="noindex" />
+
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:FLAR,wght@0..100,250..600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
+  <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
 
-<header class="privacy-top">
-  <a href="/" class="wordmark" aria-label="Skystone Partners, home">
-    <span class="wordmark-name">Skystone</span><span class="wordmark-sun" aria-hidden="true"></span>
-  </a>
-  <a class="privacy-back" href="/">← Back to skystone.co</a>
+<div class="stage" aria-hidden="true"><canvas id="stone"></canvas></div>
+
+<header class="bar" data-bar>
+  <div class="wrap bar-in">
+    <a class="mark" href="/" aria-label="Skystone Partners, home">Skystone<i aria-hidden="true"></i></a>
+    <a class="more bar-back" href="/">← Back to skystone.co</a>
+  </div>
 </header>
 
-<main class="privacy">
-  <p class="kicker kicker-dark"><span class="kicker-n">404</span> Not found</p>
-  <h1 class="display">This page <em>isn’t here.</em></h1>
-  <p class="privacy-updated">The address may have changed, or the page never existed.</p>
-  <p><a class="btn-sun" href="/">Go to skystone.co <span aria-hidden="true">→</span></a></p>
+<main class="page page-missing">
+  <!-- one of the five slabs is not here either -->
+  <div class="stone page-wall" data-stone="wall" data-missing="3" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="page-head">
+      <p class="eyebrow">404 Not found</p>
+      <h1>This page <em>isn’t here.</em></h1>
+      <p class="page-note">The address may have changed, or the page never existed.</p>
+      <p class="actions"><a class="btn" href="/">Go to skystone.co <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
 </main>
 
+<script type="module" src="/stone/main.js"></script>
+<script type="module" src="/site.js"></script>
 </body>
 </html>

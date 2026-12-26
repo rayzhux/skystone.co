@@ -54,21 +54,35 @@ export function playwright() {
 }
 
 export function launch({ args = [] } = {}) {
-  const gpu = process.platform === 'darwin'
-    ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
+  // without a GPU (a container, say) the software renderer draws the same picture, slowly
+  const gpu = process.env.SOFTWARE_GL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+    : process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
     : ['--enable-gpu', '--ignore-gpu-blocklist'];
   // CHROMIUM_PATH points at a specific Chromium build when Playwright's default one is not installed
   return playwright().chromium.launch({ headless: true, args: [...gpu, ...args], executablePath: process.env.CHROMIUM_PATH || undefined });
 }
 
-/** Open the film in export mode (page chrome hidden, fixed pixel size) and wait until it is ready. */
-export async function openFilm(browser, url, { w, h, scale = 1, particles = 1024, clean = false }) {
-  const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: scale });
-  const page = await context.newPage();
-  page.on('pageerror', (e) => console.error('pageerror:', e.message));
-  const q = `export&w=${Math.round(w * scale)}&h=${Math.round(h * scale)}&n=${particles}${clean ? '&clean' : ''}`;
-  await page.goto(`${url}/?${q}`, { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => window.__film && window.__film.ready, null, { timeout: 60000 });
-  await page.evaluate(() => document.fonts.ready);
-  return { page, context };
+/**
+ * Open a page of the site with the stone's clock in our hands (`?stepped`, see docs/STONE.md): nothing moves until
+ * `window.__stone.step(frames, seconds)` is called. `query` sets the hour, the cut and so on.
+ */
+export async function openStone(browser, url, { path: at = '/', query = 'nointro&h=16.6', errors = null, ...context } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, ...context });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => (errors ? errors.push(e.message) : console.error('pageerror:', e.message)));
+  // browsers only warn about mistakes in WebGL calls
+  page.on('console', (m) => { if (m.type() === 'error' || /GL_INVALID|INVALID_(OPERATION|VALUE|ENUM)/.test(m.text())) { if (errors) errors.push(m.text()); else console.error(m.text()); } });
+  await page.goto(`${url}${at}?stepped&${query}`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.__stone, null, { timeout: 60000 });
+  await page.evaluate(async () => { await document.fonts.ready; window.__stone.layout(); });
+  return { page, context: ctx };
+}
+
+/** Put an element (or a distance down the page) `offset` px under the top of the screen, and step the clock. */
+export async function show(page, where = 0, { offset = 0, frames = 3, dt = 1 / 30 } = {}) {
+  await page.evaluate(({ where, offset }) => {
+    const el = typeof where === 'string' ? document.querySelector(where) : null;
+    scrollTo({ top: (el ? el.getBoundingClientRect().top + scrollY : where) - offset, behavior: 'instant' });
+  }, { where, offset });
+  await page.evaluate(({ frames, dt }) => window.__stone.step(frames, dt), { frames, dt });
 }
