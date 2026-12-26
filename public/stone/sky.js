@@ -26,7 +26,7 @@ export function dubaiHour(date = new Date()) {
   return mod(date.getTime() / 3600000 + TZ, 24);
 }
 
-/** Sun (or moon) for a decimal Dubai hour on a date. */
+/** The sun, for a decimal Dubai hour on a date. */
 export function sunAt(hour, date = new Date()) {
   const { dec, noon } = solarDay(date);
   const altAt = (h) => {
@@ -38,7 +38,7 @@ export function sunAt(hour, date = new Date()) {
   const sunrise = noon - half, sunset = noon + half;
   const alt = altAt(hour);
   const day = hour >= sunrise && hour < sunset;
-  // how far across the sky the sun (or, by night, the moon) has travelled, 0 to 1
+  // how much of the day has gone by, 0 to 1; or, after sunset, how much of the night
   const across = day ? (hour - sunrise) / (sunset - sunrise) : mod(hour - sunset, 24) / (24 - (sunset - sunrise));
   // its bearing, clockwise from north
   const H = (hour - noon) * 15 * RAD, D = dec * RAD, F = LAT * RAD;
@@ -123,23 +123,6 @@ export function rampTexels(pal, n = 128) {
     out.set([c[0], c[1], c[2], 1], i * 4);
   }
   return out;
-}
-
-/** What people call this hour. */
-export function phaseName({ alt, rising, day }) {
-  if (alt < -14) return 'Night';
-  if (rising) {
-    if (alt < -5) return 'First light';
-    if (alt < -0.8) return 'Dawn';
-    if (alt < 7) return 'Sunrise';
-    return alt < 30 ? 'Morning' : 'Late morning';
-  }
-  if (alt > 26) return 'Early afternoon';
-  if (alt > 13) return 'Afternoon';
-  if (alt > 4.5) return 'Golden hour';
-  if (alt > -0.8) return 'Sunset';
-  if (alt > -6) return 'Dusk';
-  return 'Blue hour';
 }
 
 export const clock = (hour) => {

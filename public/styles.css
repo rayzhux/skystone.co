@@ -57,19 +57,19 @@ button { font: inherit; font-variation-settings: inherit; color: inherit; backgr
 .stage canvas.held { position: fixed; }
 .live .stage canvas { opacity: 1; }
 .stone { position: relative; }
-/* where the canvas cannot run: a picture of each slab, and the same picture turned over and blurred for its light */
-html:not(.js) .stone, .no-stone .stone { background: #1b2a3d 50% 100% / cover; }
-html:not(.js) .stone::after, .no-stone .stone::after {
+/* where the canvas cannot run, or while a slow driver is getting ready: a picture of each slab, and the same picture turned over and blurred for its light */
+:is(html:not(.js), .no-stone, .waiting) .stone { background: #1b2a3d 50% 100% / cover; }
+:is(html:not(.js), .no-stone, .waiting) .stone::after {
   content: ""; position: absolute; z-index: -1; inset: 100% 0 auto; height: 100%; background: inherit; opacity: .42; filter: blur(9px); pointer-events: none;
   transform-origin: 50% 0; transform: skewX(-36deg) scaleY(.6) translateY(100%) scaleY(-1);
   -webkit-mask: linear-gradient(to top, #000, transparent 92%); mask: linear-gradient(to top, #000, transparent 92%);
 }
-html:not(.js) [data-stone="wall"], .no-stone [data-stone="wall"] { background-image: url(/stills/wall.jpg); }
-html:not(.js) [data-stone="reception"], .no-stone [data-stone="reception"] { background-image: url(/stills/reception.jpg); }
-html:not(.js) :is([data-stone="stage"], [data-stone="rule"]), .no-stone :is([data-stone="stage"], [data-stone="rule"]) { background-image: url(/stills/horizon.jpg); }
-html:not(.js) [data-stone="rule"], .no-stone [data-stone="rule"] { background-size: 100% auto; background-position: 0 64%; }
-html:not(.js) .stages .stone, .no-stone .stages .stone { background-size: 400% 100%; background-position: calc(var(--n) * 33.333%) 0; }
-html:not(.js) .disciplines .stone, .no-stone .disciplines .stone { background-image: var(--still); }
+:is(html:not(.js), .no-stone, .waiting) [data-stone="wall"] { background-image: url(/stills/wall.jpg); }
+:is(html:not(.js), .no-stone, .waiting) [data-stone="reception"] { background-image: url(/stills/reception.jpg); }
+:is(html:not(.js), .no-stone, .waiting) :is([data-stone="stage"], [data-stone="rule"]) { background-image: url(/stills/horizon.jpg); }
+:is(html:not(.js), .no-stone, .waiting) [data-stone="rule"] { background-size: 100% auto; background-position: 0 64%; }
+:is(html:not(.js), .no-stone, .waiting) .stages .stone { background-size: 400% 100%; background-position: calc(var(--n) * 33.333%) 0; }
+:is(html:not(.js), .no-stone, .waiting) .disciplines .stone { background-image: var(--still); }
 .disciplines li:nth-child(1) { --still: url(/stills/investment-advisory.jpg); }
 .disciplines li:nth-child(2) { --still: url(/stills/management-consulting.jpg); }
 .disciplines li:nth-child(3) { --still: url(/stills/programme-management.jpg); }
@@ -194,12 +194,6 @@ html:not(.js) .process-in, .no-stone .process-in { position: static; min-height:
 .footer-small { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; padding-block: 28px calc(32px + env(safe-area-inset-bottom, 0px)); font-size: .9375rem; }
 .page-missing { min-height: 100svh; }
 .page-missing .page-wall { height: clamp(180px, 40svh, 460px); }
-
-/* ------------------------------------------------------------------ arriving */
-@media (prefers-reduced-motion: no-preference) {
-  .js .rise { opacity: 0; transform: translateY(18px); transition: opacity .8s var(--ease) var(--d, 0s), transform 1s var(--ease) var(--d, 0s); }
-  .js .rise.is-in { opacity: 1; transform: none; }
-}
 
 /* ------------------------------------------------------------------ laptops with little height, tablets */
 @media (max-width: 1179px) {

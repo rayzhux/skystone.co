@@ -1,8 +1,8 @@
 # Design
 
-skystone.co is a one-page site for Skystone Partners, an advisory firm in Dubai. A fifteen-second film of
-abstract light is the hero (see [FILM.md](FILM.md)), and everything else is quiet, readable and built from
-three colours.
+skystone.co is a one-page site for Skystone Partners, an advisory firm in Dubai. The page is a white floor. Five
+slabs of polished agate stand on it, the sun over Dubai is behind them, and the words stand in the light that comes
+through. How the stone works is in [STONE.md](STONE.md).
 
 ## Positioning and voice
 
@@ -24,78 +24,78 @@ three colours.
 - **The check guards this.** `npm run check` fails if retired terms appear on the page. Private terms can be
   added to `tools/banned.local.txt`, which is not committed.
 
+## Principles
+
+1. **The offer first.** What the firm does, and a way to get in touch, are on the first screen in plain words.
+2. **The stone supports the words.** It never carries information, never sits in the way, and asks nothing of the
+   visitor. There is nothing to play with and nothing to find out.
+3. **One material, one light, one typeface.** Colour comes only from the stone and the light through it.
+4. **One big movement.** The wall opens into the five disciplines. Everything else answers quietly.
+5. **An ordinary page underneath.** Normal scrolling, normal links, a normal menu, text that can be selected.
+
 ## Type
 
-One family: **Geist**, with **Geist Mono** for figures. Both are loaded from Google Fonts, Geist at weights
-300–800.
+One family: **Commissioner**, from Google Fonts, with two of its axes: weight and `FLAR`. The larger it is set, the
+more its strokes flare, as if cut deeper.
 
-| Role | Size | Weight | Notes |
+| Role | Size | Weight | Flare |
 | --- | --- | --- | --- |
-| Display (section titles) | `clamp(44px, 6.2vw, 108px)` | 600 | Tracking −0.045em. The second clause is set in **300** and a second colour instead of italics (Geist has none). |
-| Lede | `clamp(22px, 2.2vw, 34px)` | 400 | Tracking −0.025em |
-| Body | 17px / 1.65 | 400 | 16px on phones |
-| Kicker | 14px | 500 | Mono index number (`01`), a short rule, then the label |
-| Hero title (h1) | `clamp(20px, 1.6vw, 26px)` | 500 | Modest on purpose: the film is the hero |
-| Film chapter titles | `clamp(34px, 4.6vw, 92px)` | 600 / 300 | Two lines, lower left, with a mono counter and an accent rule |
-| End card mark | `clamp(54px, 8.4vw, 168px)` | 600 | Tracking −0.055em, with the accent dot |
-
-Tall frames (phones and the vertical film cut) step the film's type up; see `@media (max-aspect-ratio: 4/5)`.
+| Headline (h1) | `min(clamp(2.5rem, 1rem + 3.35vw, 5rem), 9.4svh)` | 330 to 340 | 100 |
+| Section titles (h2) | `clamp(2.375rem, 1rem + 3.35vw, 4.75rem)`; larger in Contact | 330 to 340 | 100 |
+| Figures and client names | `clamp(1.625rem …)` to `3.75rem` | 330 to 340 | 100 |
+| Lede | `clamp(1.25rem, 1.08rem + .62vw, 1.6875rem)` | 400 | 0 |
+| Small titles (h3) | `1.3125rem` | 500 | 60 |
+| Body | `clamp(1rem, .96rem + .2vw, 1.125rem)` / 1.6 | 400 | 0 |
 
 ## Colour
 
-Three colours, plus alpha steps of the first two.
-
 | Token | Value | Use |
 | --- | --- | --- |
-| `--ink` | `#0B0C10` | Page background and dark sections; text on paper |
-| `--paper` | `#F4F2EE` | Light sections; text on ink (`--paper-88/72/56` for secondary text, `-24/-14` for rules) |
-| `--accent` | `#F2A65E` | The sun dot, primary button, kicker numbers and emphasis on ink, and light in the film |
+| `--page` | `#fbfbfa` | The floor. The canvas draws the same white, so change both (`PAGE` in `stone/main.js`) |
+| `--ink` | `#16131d` | Text and the main button |
+| `--ink-2` | `#55515e` | Secondary text |
+| `--rule` | ink at 14% | Hairlines |
+| `--sun` | follows the hour | The dot in the name |
+| `--metal` | follows the hour | The line that runs under a button when it is pointed at |
 
-On paper sections, emphasis uses `--ink-60`, never the accent: accent text fails contrast on paper. Secondary
-text never drops below `--paper-72` on ink or `--ink-72` on paper. There are no coloured glows; shadows are
-neutral ink.
+All other colour is the stone, and changes with the hour: indigo at night, rose at dawn, teal and copper by day, amber
+and wine towards sunset. The palettes are in `stone/sky.js`.
 
 ## Layout
 
 In order down the page:
 
-1. **Hero:** the film is full-bleed and sticky, with the page title at top left and the player along the
-   bottom. As the next section slides over, the film scales back slightly and dims.
-2. **01 Practice:** on paper. Display title, lede, two columns and four facts.
-3. **02 Services:** on ink. Five disciplines, each with a still from the film that jumps to its chapter; two
-   large items, then three.
-4. **03 Process:** on paper. Four stages with a playhead that follows the scroll.
-5. **04 Clients:** on ink. Four client types.
-6. **05 Contact:** on ink. The horizon image has its own band at the top, so no line of light runs behind
-   text. Below it sit the email button, copy button, office, hours (with live open or closed status) and
-   languages.
-7. **Footer:** wordmark, line, disclaimer, legal name and privacy link.
+1. **Opening.** Headline and buttons on the left; on the right the wall, which runs to the edge of the screen. The
+   caption tells the time in Dubai. On phones the wall comes first and the headline stands in its light.
+2. **Practice.** The words move past while the wall stays.
+3. **Services.** The wall comes down and opens into five slabs, one above each discipline.
+4. **Process.** One long horizon in four lengths, held on the screen while the light and a seam of gold travel along
+   it. Stages still to come are set in the second ink.
+5. **Clients.** A table whose lines are slabs, cut very thin.
+6. **Contact.** Words on the stone itself, always at sunset, with the email address as the main button.
+7. **Footer.** In the last of the light: the name, the line, the disclaimer, the legal name and the privacy link.
 
-The gutter is `clamp(20px, 4.2vw, 72px)` and the maximum width is 1440px. The phone breakpoint is 760px; at
-1100px the grids collapse to two columns.
+The gutter is `clamp(20px, 5vw, 76px)` and the widest measure is 1560 px. Below 1180 px the disciplines become a list,
+below 960 px the menu folds away, below 860 px the page is one column, and below 600 px everything stacks.
 
 ## Motion
 
-- **Site:** reveals rise 24px and fade in over 1.1 s on `cubic-bezier(0.16, 1, 0.3, 1)`, staggered 90ms
-  within a group. The film scales under the practice section, the process playhead scrubs with scroll, and the
-  contact plate eases in scale. Only transform and opacity animate.
-- **Film:** see [FILM.md](FILM.md).
-- **Reduced motion:** reveals are static, the film holds its end card, and scroll-linked transforms are off.
+- **On arrival** the five slabs rise out of the floor one after another, like a chart that climbs, while the morning
+  goes by. It takes 2.6 seconds, the words are there from the start, and scrolling hurries it along.
+- **On the way down** the wall opens, the horizon fills with gold and the contact wall closes. All of it follows the
+  scroll and rests whenever the page does.
+- **Under a pointer** the stone gives like honey and closes again, a light follows behind it, and a slab whose words are
+  pointed at rises a little and turns to face the visitor.
+- **Reduced motion:** everything is still and nothing is pinned.
 
-## Imagery
+## Pictures
 
-- **Abstract light only.** Every image is rendered from the film's forms as a long exposure: the galaxy,
-  combed threads, aligning orbits, lattice and scan, and the signal through noise, plus the horizon. No stock
-  photography and no literal objects.
-- **The look.** A deep ink void, crisp particles, a few bright highlights, warm accent on heads and signals,
-  and restrained bloom.
-- **Sizes.** Images are 1600×1000 WebP (16:10); the contact plate is 2400×1350. They are decorative
-  (`alt=""`), because the adjacent headings carry the meaning.
-- **Adding or replacing one.** Edit `tools/stills.json` and run `npm run stills`.
+`stills/` holds a picture of every slab for browsers that cannot draw the stone, and the social card. They are rendered
+from the stone itself with `npm run stills`. No photography and no illustration.
 
 ## Accessibility
 
-- A skip link, visible focus (accent on ink, ink on paper), and ARIA on the player (a slider with value text,
-  and pressed state on the sound button).
-- The film has a screen-reader description (`#film-description`). The overlay and canvas are `aria-hidden`.
-- There are fallbacks for reduced motion, no WebGL and no JavaScript (see [FILM.md](FILM.md)).
+- A skip link, visible focus, a menu that closes with Escape, and headings in order.
+- The canvas and every place for a slab are `aria-hidden`; nothing is said only by the stone.
+- Text keeps a contrast of at least 4.5:1 at every hour. `npm run check` measures it on the contact wall.
+- Fallbacks for reduced motion, no WebGL and no JavaScript: see [STONE.md](STONE.md).

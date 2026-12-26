@@ -112,6 +112,9 @@ float depth(vec2 P, vec2 at){
 // ---------------------------------------------------------------- the stone itself
 uniform float uLamp;                  // how much of the light comes from behind the stone rather than from the sky
 
+// how much of a pixel a line covers, x px from its middle and w px to each side: thin ones stay even, and do not turn into dots
+float line(float x, float w){ return clamp(w + .5 - x, 0., min(1., 2. * w)); }
+
 // metal, polished: dark until it catches the light, then very bright
 vec3 gold(vec2 P, float x, vec2 d){
   float n = grain(P * 1.9, 0.).r, n2 = grain(P * 6.1, 0.).g;
@@ -122,7 +125,6 @@ vec3 gold(vec2 P, float x, vec2 d){
 
 // L: depth. g: how it changes per device pixel. P: place in the wall. d: from the light. close: 0 leaves the metal out.
 vec3 stone(float L, vec2 g, vec2 P, vec2 d, float close){
-  float gl = max(length(g), 1e-6);
   vec2 m = P * .62;                                               // texture space: one tile is about a wall and a half
   float lod = max(0., log2(256. * .62 * vWall.z / uPx));
   vec4 n = grain(m * 1.6, lod + .7), n2 = grain(m * 5.3 + 3.1, lod + 2.4), sw = swell(P * vec2(.5, .8) + 7. + uSeed);
@@ -158,12 +160,12 @@ vec3 stone(float L, vec2 g, vec2 P, vec2 d, float close){
   if (close < .5) return c;
 
   // metal in the joints between some layers. Behind words it keeps its voice down.
-  float quiet = vForm.x > 6.5 ? 1. - .72 * smoothstep(vLight.w - .03, vLight.w + .16, P.y) : 1.;
+  float gl = max(length(vec2(dFdx(l), dFdy(l))), 1e-6);
+  float quiet = vForm.x > 6.5 ? 1. - .76 * smoothstep(vLight.w - .10, vLight.w + .03, P.y) : 1.;
   for (int i = 0; i < 8; i++) {
     float w = uJoints[i].y * uPx * .5 * smoothstep(.36, .52, sw.w + .5 + .25 * sin(float(i) * 2.3)), x = (l - uJoints[i].x) / gl;
     if (abs(x) > w + 1.5 || w <= .05) continue;
-    float a = (1. - smoothstep(w - .5, w + .5, abs(x))) * min(1., w * 2.);
-    c = mix(c, gold(P, x / max(w, .5), d), a * quiet);
+    c = mix(c, gold(P, x / max(w, .5) * smoothstep(.4, 1.2, w), d), line(abs(x), w) * quiet);
   }
   // the long horizon has one joint more, and it fills with gold as far as the light has come
   if (vForm.x > 5.5 && vForm.x < 6.5) {
@@ -177,7 +179,7 @@ vec3 stone(float L, vec2 g, vec2 P, vec2 d, float close){
   float cg = max(length(vec2(dFdx(crack), dFdy(crack))), 1e-6), cx = (.5 - abs(fr)) * .83 / cg;
   float cw = uPx * (.35 + 1.5 * smoothstep(.40, .70, n.r)) * smoothstep(-.12, .04, k.z);
   c *= 1. - .35 * exp(-cx / (3. * uPx)) * smoothstep(-.2, .0, k.z);
-  if (cx < cw + .6) c = mix(c, gold(P * 1.3, cx / max(cw, .5), d), (1. - smoothstep(cw - .5, cw + .6, cx)) * min(1., cw * 1.6) * quiet);
+  if (cx < cw + .6) c = mix(c, gold(P * 1.3, cx / max(cw, .5) * smoothstep(.4, 1.2, cw), d), line(cx, cw) * quiet);
   return c;
 }
 `;

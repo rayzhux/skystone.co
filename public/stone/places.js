@@ -3,7 +3,7 @@
 //
 // The one long movement of the page is here. The wall in the opening is five slabs standing tight together. As the
 // services arrive it comes down beside the heading, slides open under it, and each slab turns into its discipline.
-import { MOST, STRIDE } from './slabs.js';
+import { MOST, STRIDE, AWAY } from './slabs.js';
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const mix = (a, b, t) => a + (b - a) * t;
@@ -15,9 +15,10 @@ const HEART = [[-0.05, 0.33], [0.06, 0.30], [0.05, 0.47], [0.03, 0.46], [0.08, 0
 export function createPlaces() {
   const all = (k) => [...document.querySelectorAll(`[data-stone="${k}"]`)];
   const [wall] = all('wall'), [lobby] = all('reception'), slabs = all('slab'), stages = all('stage'), rules = all('rule');
-  const pinned = document.getElementById('process'), words = [...document.querySelectorAll('.contact-in > *')];
-  const data = new Float32Array(MOST * STRIDE), rects = new Float32Array(MOST * 4), thrown = new Float32Array(MOST * 3);
+  const pinned = document.getElementById('process'), five = document.getElementById('services'), bar = document.querySelector('.bar'), words = [...document.querySelectorAll('.contact-in > *')];
+  const data = new Float32Array(MOST * STRIDE), rects = new Float32Array(MOST * 4), feet = new Float32Array(MOST * 4), thrown = new Float32Array(MOST * 3);
   const lit = new Map();                     // how far each slab under the hand has lit up
+  const drawn = rules.map(() => 0);          // how far each line of the table has been drawn
   let n = 0, hot = null, main = null, most = 0, hand = null, touched = false, turned = false, held = false, stage = -1;
 
   for (const li of document.querySelectorAll('.disciplines li, .stages li, .client-list li')) {
@@ -43,8 +44,11 @@ export function createPlaces() {
     if (size > most) { most = size; main = { id, x, y }; }
     if (Math.abs(turn) < 1e-3) turn = 0; else turned = true;
     data.set([x, y + now.pad, w, h, wx, wy, k, turn, from, to, t, light, sun[0], sun[1], here, gold], n * STRIDE);
-    const c = Math.cos(turn);                                // turned, it takes up less of the floor
-    rects.set([x + (w * (1 - c)) / 2, y + now.pad, w * c, h], n * 4);
+    // the line it stands on, as the eye sees it: level, until the slab turns
+    const [ex, ey] = now.eye, c = (Math.cos(turn) * w) / 2, s = (Math.sin(turn) * w) / 2 / AWAY, mid = x + w / 2, foot = y + now.pad + h;
+    const left = ex + (mid - c - ex) / (1 - s), right = ex + (mid + c - ex) / (1 + s);
+    feet.set([left, ey + (foot - ey) / (1 - s), right, ey + (foot - ey) / (1 + s)], n * 4);
+    rects.set([left, y + now.pad, right - left, h], n * 4);
     thrown.set([power * here, reach, long], n * 3);
     n++;
   }
@@ -53,20 +57,21 @@ export function createPlaces() {
     if (!wall) return;
     const W = box(wall), S = slabs.map(box), A = W[2] / W[3], sun = [now.sun[0] * A * (A > 1.5 ? 0.74 : 1), now.sun[1]];
     const row = S.length === 5 && Math.abs(S[0][1] - S[4][1]) < 2 && !now.calm;      // side by side, so they can travel
-    const t = row ? clamp((now.vh - S[0][1]) / (now.vh * 0.76)) : 0;
+    // from where their places come into view to where the page stops when it is sent to #services
+    const t = row ? clamp((now.vh - S[0][1]) / Math.max(now.vh - (S[0][1] - five.getBoundingClientRect().top + bar.offsetHeight) - 8, now.vh * 0.3)) : 0;
     if (row && t < 0.5 && S[0][1] > now.vh * 0.6) held = true;
     const low = W[2] > W[3] * 1.5, part = low ? 0.74 : 1;     // a low wall shows less of its height, and throws its light further
     for (let i = 0; i < 5; i++) {
       if (wall.dataset.missing === String(i)) continue;        // see 404.html
-      const up = rise((now.intro - 0.04 - i * 0.075) / 0.62);       // to begin with, they come up out of the floor
-      const a = [W[0] + (i * W[2]) / 5, W[1] + (1 - up) * W[3], W[2] / 5, W[3] * up], s = S[i];
+      const up = rise((now.intro - 0.04 - (4 - i) * 0.075) / 0.62);      // to begin with, they come up out of the floor, the last one first: a line that climbs
+      const a = [W[0] + (i * W[2]) / 5, W[1], W[2] / 5, W[3]], s = S[i], risen = ([x, y, w, h]) => [x, y + (1 - up) * h, w, h * up];
       const it = { wx: (i / 5 - 0.5) * A * part, wy: part, k: part / W[3], sun, long: low ? 2 : 1 };
-      if (!row || up < 1) { put(now, `wall${i}`, a, it); continue; }
+      if (!row) { put(now, `wall${i}`, risen(a), it); continue; }
       // down first, beside the heading; then along, under it, the slab with furthest to go leaving first
       const y = smooth(0, 0.62, t), x = smooth(0.36 + i * 0.028, 0.86 + i * 0.035, t), m = smooth(0.34 + i * 0.02, 0.96, t), g = glow(slabs[i], now);
       const facing = hand && g > 0 ? 0.32 * g * hand.on * clamp((hand.x - s[0]) / s[2] - 0.5, -0.5, 0.5) : 0;      // it turns a little to whoever is looking
       const w = mix(a[2], s[2], x), h = mix(a[3], s[3], y), k = it.k, heart = [it.wx + (w / 2 + HEART[i][0] * h) * k, HEART[i][1] * h * k];
-      put(now, `wall${i}`, [mix(a[0], s[0], x), mix(a[1], s[1], y) - g * 6 * x, w, h], {
+      put(now, `wall${i}`, risen([mix(a[0], s[0], x), mix(a[1], s[1], y) - g * 6 * x, w, h]), {
         ...it, wy: h * k, to: i + 1, t: m, turn: 0.86 * Math.sin(Math.PI * clamp((t - 0.30 - i * 0.03) / 0.56)) ** 2 + facing * x, light: 0.16 * g * x, sun: [mix(sun[0], heart[0], m), mix(sun[1], heart[1], m)], power: mix(0.78, 0.5, m),
       });
     }
@@ -108,7 +113,9 @@ export function createPlaces() {
     rules.forEach((el, i) => {
       const b = box(el), last = el.classList.contains('rule-last'), g0 = last ? lit.get(el.closest('li')) ?? 0 : glow(el, now);
       const above = i && !last ? lit.get(rules[i - 1].closest('li')) ?? 0 : 0;
-      const g = Math.max(g0, above * 0.55), long = now.calm ? 1 : smooth(now.vh * 1.0, now.vh * 0.62, b[1]);
+      const g = Math.max(g0, above * 0.55), seen = b[1] < now.vh * 0.95;
+      drawn[i] = clamp(drawn[i] + (now.dt / 1.3) * (seen ? 1 : -4));       // they draw themselves as they come into view
+      const long = now.calm ? 1 : rise(drawn[i]);
       put(now, `rule${i}`, [b[0], b[1] - g * 5, b[2] * long, b[3] + g * 10], { wx: -0.95 + 0.13 * i, wy: 0.20 - i * 0.022, k: 1.9 / b[2], sun: [0.25 - 0.17 * i, 0.12], light: 0.1 + 0.25 * g, power: 0.6, reach: 1 + 3 * g });
     });
   }
@@ -127,7 +134,7 @@ export function createPlaces() {
   }
 
   return {
-    data, rects, thrown,
+    data, rects, feet, thrown,
     /** The slab under the hand, or else the largest one in view: the give in the stone is carried along by it. */
     get main() { return main; },
     get touched() { return touched; },

@@ -8,6 +8,7 @@ import { MOVED } from './fluid.js';
 export const STRIDE = 16;           // floats for each slab: see the four inputs below
 export const MOST = 24;             // slabs on the screen at once
 export const GLASS = [64, 128];     // the size of the tiny pictures
+export const AWAY = 2200;           // how far off the eye is, in CSS px
 
 const VS = `#version 300 es
 layout(location=0) in vec4 aRect;    // x, y, width, height in CSS px, y down, from the top left of the canvas
@@ -19,12 +20,13 @@ uniform vec2 uMiddle;                // the middle of the screen, on the canvas:
 uniform int uPart;                   // 0 face, 1 upright side, 2 level side, 3 picture for the floor
 out vec2 vL;                         // place on the slab, CSS px from its top left
 out float vIn;                       // on a side: 0 at the face, 1 at the back
+flat out float vShow;                // on a side: how much of it can be seen from here, CSS px
 flat out vec4 vRect, vWall, vForm, vLight;
-const float AWAY = 2200., THICK = 47.;                     // how far off the eye is, and how thick the stone, in CSS px
+const float AWAY = ${AWAY}., THICK = 47.;                     // how far off the eye is, and how thick the stone, in CSS px
 void main(){
   vec2 q = vec2(gl_VertexID & 1, gl_VertexID >> 1), size = aRect.zw, mid = aRect.xy + size * .5;
   vRect = aRect; vWall = aWall; vForm = aForm; vLight = aLight;
-  vIn = 0.;
+  vIn = vShow = 0.;
   if (uPart == 3) {
     vL = vec2(q.x, 1. - q.y) * size;
     gl_Position = vec4(q * 2. - 1., 0., 1.);
@@ -37,10 +39,10 @@ void main(){
   } else {
     float to = c * (uMiddle.x - mid.x) - s * AWAY;          // which of its sides can be seen from here, if any
     vec2 e = uPart == 1 ? vec2(step(0., to), q.y) : vec2(q.y, step(mid.y, uMiddle.y));
-    bool seen = uPart == 1 ? abs(to) > size.x * .5 : abs(uMiddle.y - mid.y) > size.y * .5;
+    vShow = (uPart == 1 ? abs(to) - size.x * .5 : abs(uMiddle.y - mid.y) - size.y * .5) * THICK / AWAY;
     vL = e * size + (uPart == 1 ? vec2(0., q.y * 3. - 1.5) : vec2(q.y * 3. - 1.5, 0.));
     vIn = q.x * 1.2;
-    if (!seen) { gl_Position = vec4(-9., -9., 0., 1.); return; }
+    if (vShow <= 0.) { gl_Position = vec4(-9., -9., 0., 1.); return; }
   }
   vec3 l = vec3(vL - size * .5, -THICK * vIn);              // from its middle: right, down, towards you
   float w = 1. - (l.z * c - l.x * s) / AWAY;
@@ -53,6 +55,7 @@ precision highp float;
 precision highp int;
 in vec2 vL;
 in float vIn;
+flat in float vShow;
 flat in vec4 vRect, vWall, vForm, vLight;
 out vec4 o;
 uniform vec2 uView, uMiddle;
@@ -78,7 +81,7 @@ void main(){
     float lit = uPart == 2 ? (vRect.y + vRect.w * .5 > uMiddle.y ? 1.25 : .50) : .74;
     vec2 far = uPart == 1 ? vec2(min(vL.y, vRect.w - vL.y), vL.y) : vec2(min(vL.x, vRect.z - vL.x), vL.x);
     float edge = min(far.x / max(fwidth(far.y), 1e-4), (1. - vIn) / max(fwidth(vIn), 1e-5));
-    o = vec4(srgb(c * lit * (1. - .30 * vIn) + .035 * lit), 1.) * clamp(edge + .5, 0., 1.) * vLight.z;
+    o = vec4(srgb(c * lit * (1. - .30 * vIn) + .035 * lit), 1.) * clamp(edge + .5, 0., 1.) * clamp(vShow * 1.2 - .4, 0., 1.) * vLight.z;
     return;
   }
   vec3 c = stone(L, g, P, d, 1.);

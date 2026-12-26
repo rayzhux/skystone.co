@@ -1,6 +1,6 @@
 // The page. It is a white floor in front of the slabs, and the sun is behind them: what reaches the page has come
-// through the stone. Each slab's light starts at its foot, runs out over the page away from the sun, and softens as it
-// goes. The words are ordinary HTML and simply stand in it.
+// through the stone. Each slab's light starts along the line it stands on, runs out over the page away from the sun,
+// and softens as it goes. The words are ordinary HTML and simply stand in it.
 import { createProgram, FULLSCREEN_VS } from './gl.js';
 import { MOST, GLASS } from './slabs.js';
 
@@ -11,7 +11,8 @@ precision highp sampler2DArray;
 in vec2 vUv;
 out vec4 o;
 uniform sampler2DArray uGlass;
-uniform vec4 uRects[${MOST}];         // the slabs: x, y, width, height
+uniform vec4 uRects[${MOST}];         // the slabs, as seen: x, y, width, height
+uniform vec4 uFeet[${MOST}];          // the line each one stands on, from its left end to its right
 uniform vec3 uThrow[${MOST}];         // how strongly each one lights the page; how much of its height does; how long the light is
 uniform int uCount;
 uniform vec2 uView;
@@ -31,18 +32,18 @@ void main(){
     vec3 power = uThrow[i];
     if (power.x <= 0.) continue;
     // the air is a little darker close round a slab
-    vec2 q = max(vec2(r.x - p.x, r.y - p.y), p - r.xy - r.zw);
-    float off = length(max(q, 0.));
-    shade = max(shade, power.x * .055 * exp(-off / 22.));
-    float t = p.y - r.y - r.w;                    // below its foot
-    if (t <= 0.) continue;
-    float up = t / (uRay.y * power.z);            // the height on the slab that this point is lit through
-    if (up > r.w * 1.1) continue;
-    float soft = 1.2 + up * uRay.z, x = p.x + up * uRay.x - r.x;
-    if (x < -soft * 1.5 || x > r.z + soft * 1.5) continue;
-    float in1 = smoothstep(-soft, soft, x) * (1. - smoothstep(r.z - soft, r.z + soft, x));
-    float lod = max(0., log2(max(soft * ${GLASS[0]}. / r.z, soft * ${GLASS[1]}. / r.w)) + .9);
-    vec2 q0 = vec2(x / r.z, up / r.w), e = exp2(lod) * .5 / vec2(${GLASS[0]}., ${GLASS[1]}.);      // four reads, so no texel shows
+    vec2 off = max(max(r.xy - p, p - r.xy - r.zw), 0.);
+    shade = max(shade, power.x * .055 * exp(-length(off) / 22.));
+    // every point of the page lies some way along a foot, and some way out from it with the light
+    vec2 along = uFeet[i].zw - uFeet[i].xy, out1 = vec2(-uRay.x, uRay.y * power.z), v = p - uFeet[i].xy;
+    float wide = max(length(along), 1.), det = max(along.x * out1.y - along.y * out1.x, .25 * wide * out1.y);
+    float up = (along.x * v.y - along.y * v.x) / det;         // the height on the slab that this point is lit through
+    if (up <= 0. || up > r.w * 1.1) continue;
+    float soft = 1.2 + up * uRay.z, x = (v.x * out1.y - v.y * out1.x) / det * wide;
+    if (x < -soft * 1.5 || x > wide + soft * 1.5) continue;
+    float in1 = smoothstep(-soft, soft, x) * (1. - smoothstep(wide - soft, wide + soft, x));
+    float lod = max(0., log2(max(soft * ${GLASS[0]}. / wide, soft * ${GLASS[1]}. / r.w)) + .9);
+    vec2 q0 = vec2(x / wide, up / r.w), e = exp2(lod) * .5 / vec2(${GLASS[0]}., ${GLASS[1]}.);      // four reads, so no texel shows
     vec3 c = .25 * (textureLod(uGlass, vec3(q0 + e, float(i)), lod).rgb + textureLod(uGlass, vec3(q0 - e, float(i)), lod).rgb
                   + textureLod(uGlass, vec3(q0 + vec2(e.x, -e.y), float(i)), lod).rgb + textureLod(uGlass, vec3(q0 + vec2(-e.x, e.y), float(i)), lod).rgb);
     float most = max(max(c.r, c.g), max(c.b, .14));
@@ -50,7 +51,7 @@ void main(){
     c = mix(c, vec3(dot(c, vec3(.35, .45, .20))), .16);
     float far = 1. - smoothstep(.12, 1., up / (r.w * power.y));
     lost += (1. - c) * in1 * power.x * far;
-    shade += .16 * exp(-t / 3.5) * in1 * power.x;
+    shade += .16 * exp(-up * out1.y / 3.5) * in1 * power.x;
   }
   vec3 c = uPage * (1. - min(lost, vec3(.82))) * (1. - shade);
   o = vec4(srgb(c) + (hash(gl_FragCoord.xy) - .5) / 255., 1.);

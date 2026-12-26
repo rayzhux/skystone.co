@@ -10,7 +10,7 @@ import { createPlaces, smooth } from './places.js';
 import { sunAt, paletteAt, dubaiHour, clock, css } from './sky.js';
 
 const FULL = { dpr: 2, pixels: 3.4e6 }, LIGHT = { dpr: 2, pixels: 1.5e6 };
-const PAGE = [0.955, 0.955, 0.95];          // --page, in linear light
+const PAGE = [0.9647, 0.9647, 0.956];          // --page, #fbfbfa, in linear light
 const OPENING = 2.6;                        // seconds in which the morning goes by before the page settles on now
 
 const root = document.documentElement;
@@ -33,7 +33,7 @@ function wake() {
 
   const noise = createNoise(gl), core = createCore(gl), slabs = createSlabs(gl), floor = createFloor(gl), fluid = createFluid(gl), places = createPlaces();
   core.cut(query.has('seed') ? +query.get('seed') : 7);
-  const now = { w: 1, vh: 1, pad: 0, dt: 0, time: 0, intro: 0, calm: calmly.matches, sun: [0, 0], ray: [0, 0.6, 0.05], stage: 0, snap: (x) => Math.round(x * scale) / scale };
+  const now = { w: 1, vh: 1, pad: 0, dt: 0, time: 0, intro: 0, calm: calmly.matches, sun: [0, 0], ray: [0, 0.6, 0.05], eye: [0, 0], hour: query.has('h') ? +query.get('h') : null, snap: (x) => Math.round(x * scale) / scale };
 
   // ------------------------------------------------------------ size
   const probe = Object.assign(document.createElement('div'), { style: 'position:fixed;top:0;height:100lvh;visibility:hidden;pointer-events:none' });
@@ -58,7 +58,7 @@ function wake() {
   // ------------------------------------------------------------ the hour
   // At the top of the page it is now, in Dubai. Further down it is later, and the page always ends as the sun goes down.
   const PACE = [0.10, 0.30, 0.46, 0.78, 1];
-  const start = () => (query.has('h') ? +query.get('h') : dubaiHour());
+  const start = () => now.hour ?? dubaiHour();
   function hourAt(y) {
     const h = start(), dusk = sunAt(12).sunset - 0.28;
     let end = dusk;
@@ -90,7 +90,7 @@ function wake() {
   }
   const note = document.querySelector('[data-hour]');
   function say() {
-    if (!note) return;
+    if (!note || root.classList.contains('no-stone')) return;
     const h = start(), s = sunAt(h);
     const time = `over Dubai, <b>${clock(h)}</b>`;
     note.innerHTML = s.day ? `Lit by the sun ${time}` : s.alt > -6 ? `${s.rising ? 'Dawn' : 'Dusk'} ${time}` : `Night ${time}. Lit from inside.`;
@@ -119,13 +119,14 @@ function wake() {
     now.dt = dt;
     if (!now.calm) now.time += dt;
     idle += dt;
-    now.intro = now.calm ? 1 : Math.min(1, now.intro + dt / OPENING);
+    now.intro = now.calm ? 1 : Math.min(1, now.intro + (dt / OPENING) * (1 + 6 * smooth(0.05, 0.6, scrollY / now.vh)));      // whoever is in a hurry does not wait for it
     const e = 1 - Math.exp(-dt * 5), f = 1 - Math.exp(-dt * 9);
     if (now.calm) { lean.x = lean.y = 0; hand.on = 0; }
     else {
       lean.x += (lean.tx - lean.x) * e; lean.y += (lean.ty - lean.y) * e;
       hand.x += (hand.tx - hand.x) * f; hand.y += (hand.ty - hand.y) * f; hand.on += (hand.to - hand.on) * e;
     }
+    now.eye = [now.w * (0.5 + 0.10 * lean.x), now.pad + now.vh * (0.5 + 0.08 * lean.y)];
     light(hourAt(Math.max(0, scrollY)) - (1 - now.intro) ** 3 * 5.5);
     count = places.lay(now, hand);
     if (!now.calm) give(dt);
@@ -145,13 +146,13 @@ function wake() {
   function render() {
     const top = scrollY - now.pad, n = count;
     const u = {
-      ...noise, ...core.uniforms, ...fluid.uniforms(), uTime: now.time % 9000, uPx: scale, uView: [now.w, tall], uMiddle: [now.w * (0.5 + 0.10 * lean.x), now.pad + now.vh * (0.5 + 0.08 * lean.y)], uTall: now.vh, uRoom: now.room,
+      ...noise, ...core.uniforms, ...fluid.uniforms(), uTime: now.time % 9000, uPx: scale, uView: [now.w, tall], uMiddle: now.eye, uTall: now.vh, uRoom: now.room,
       uLean: [lean.x, lean.y], uHand: [hand.x, hand.y + now.pad, 150, 0.34 * hand.on],
     };
     if (n) slabs.begin(u, places.data, n);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
-    floor.draw({ uGlass: slabs.glass, uRects: places.rects, uThrow: places.thrown, uCount: n, uView: [now.w, tall], uRay: now.ray, uPage: PAGE });
+    floor.draw({ uGlass: slabs.glass, uRects: places.rects, uFeet: places.feet, uThrow: places.thrown, uCount: n, uView: [now.w, tall], uRay: now.ray, uPage: PAGE });
     if (n) slabs.draw(u, n, places.turned);
     // between two frames of ours the browser scrolls on. The canvas goes along with the words the slabs belong to, or
     // stays with the screen while the wall does, so neither is ever seen to slip.
@@ -200,24 +201,36 @@ function wake() {
 
   if (now.calm || scrollY > innerHeight * 0.5 || query.has('nointro')) now.intro = 1;
   layout();
-  say();
-  setInterval(say, 15000);
-  new ResizeObserver(layout).observe(document.body);
+  const saying = setInterval(say, 15000);
+  signal.addEventListener('abort', () => clearInterval(saying));
+  const sizes = new ResizeObserver(layout);
+  sizes.observe(document.body);
+  signal.addEventListener('abort', () => sizes.disconnect());
   addEventListener('resize', layout, { signal });
   document.fonts?.ready.then(layout);
   calmly.addEventListener('change', () => { now.calm = calmly.matches; now.intro = 1; awake = 1; }, { signal });
   document.addEventListener('visibilitychange', run, { signal });
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelAnimationFrame(raf); root.classList.replace('live', 'no-stone'); }, { signal });
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelAnimationFrame(raf); picture(); }, { signal });
   canvas.addEventListener('webglcontextrestored', () => wake(), { signal });
+  // Most drivers have the stone ready before the page has been read. Where one needs seconds, pictures stand in, and
+  // the live stone then takes their place without an entrance.
   let begun = false;
+  const asked = performance.now();
   function begin() {
     if (signal.aborted || gl.isContextLost()) return;
-    if (!slabs.ready()) { requestAnimationFrame(begin); return; }
-    begun = true;
-    step(1 / 60);
-    render();
-    root.classList.remove('no-stone');
+    try {
+      if (!slabs.ready()) {
+        if (performance.now() - asked > 1200) { root.classList.add('waiting'); now.intro = 1; }
+        requestAnimationFrame(begin);
+        return;
+      }
+      begun = true;
+      step(1 / 60);
+      render();
+    } catch (e) { console.error(e); picture(); return; }
+    root.classList.remove('no-stone', 'waiting');
     root.classList.add('live');
+    say();
     run();
     if (stepped) expose();
   }
@@ -226,4 +239,9 @@ function wake() {
   return true;
 }
 
-try { if (!wake()) root.classList.add('no-stone'); } catch (e) { console.error(e); root.classList.add('no-stone'); root.classList.remove('live'); }
+function picture() {
+  root.classList.remove('live', 'waiting');
+  root.classList.add('no-stone');
+  document.querySelector('[data-hour]')?.setAttribute('hidden', '');      // a picture does not know the time
+}
+try { if (!wake()) picture(); } catch (e) { console.error(e); picture(); }

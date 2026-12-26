@@ -22,6 +22,27 @@ const colour = (page, x, y) => page.evaluate(({ x, y }) => {
   return [...px].slice(0, 3);
 }, { x, y });
 
+// How clearly the words can be read: the contrast of each with what the canvas shows behind it. The least is returned.
+const contrast = (page, selector) => page.evaluate((selector) => {
+  const { now, render } = window.__stone, c = document.getElementById('stone'), gl = c.getContext('webgl2'), k = c.width / now.w, bar = document.querySelector('.bar').offsetHeight;
+  const lin = (v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4, light = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  render();
+  let least = [99, ''];
+  for (const el of document.querySelectorAll(selector)) {
+    const text = document.createRange(), ink = light(...getComputedStyle(el).color.match(/[\d.]+/g).map(Number)), all = [];
+    text.selectNodeContents(el);
+    for (const r of text.getClientRects()) {
+      if (r.width < 4 || r.top < bar || r.bottom > innerHeight) continue;
+      const w = Math.max(1, Math.round(r.width * k)), h = Math.max(1, Math.round(r.height * k)), px = new Uint8Array(w * h * 4);
+      gl.readPixels(Math.round(r.left * k), Math.round(c.height - (r.bottom + now.pad) * k), w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      for (let i = 0; i < px.length; i += 28) { const L = light(px[i], px[i + 1], px[i + 2]); all.push((Math.max(L, ink) + 0.05) / (Math.min(L, ink) + 0.05)); }
+    }
+    const it = all.sort((a, b) => a - b)[Math.floor(all.length * 0.02)] ?? 99;
+    if (it < least[0]) least = [it, el.textContent.trim().slice(0, 24)];
+  }
+  return least;
+}, selector);
+
 const banned = ['construction', 'real estate', 'China', 'manufacturing'];
 const local = new URL('./banned.local.txt', import.meta.url);
 if (fs.existsSync(local)) banned.push(...fs.readFileSync(local, 'utf8').split('\n').map((s) => s.trim()).filter(Boolean));
@@ -65,26 +86,32 @@ async function processAndContact() {
   for (const p of [0, 0.35, 0.65, 1]) { await show(page, '#process', { offset: -span * p }); seen.push(await later()); }
   ok(seen[0] === 3 && seen.at(-1) === 0 && seen.every((n, i) => !i || n <= seen[i - 1]), 'the light passes the four stages one by one', seen.join(', '));
   await show(page, '#contact');
-  // white words need dark stone: measure behind each of them, at the end of the page's day
-  const worst = await page.evaluate(() => {
-    const { now, render } = window.__stone, c = document.getElementById('stone'), gl = c.getContext('webgl2'), k = c.width / now.w;
-    const lin = (v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    render();
-    return [...document.querySelectorAll('#contact h2, #contact .lede, #contact .btn-line, #contact dt, #contact dd')].map((el) => {
-      const r = el.getBoundingClientRect(), w = Math.max(1, Math.round(r.width * k)), h = Math.max(1, Math.round(r.height * k)), px = new Uint8Array(w * h * 4);
-      if (r.top < 0 || r.bottom > innerHeight) return [99, ''];
-      gl.readPixels(Math.round(r.left * k), Math.round(c.height - (r.bottom + now.pad) * k), w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
-      const L = [];
-      for (let i = 0; i < px.length; i += 16) L.push(0.2126 * lin(px[i]) + 0.7152 * lin(px[i + 1]) + 0.0722 * lin(px[i + 2]));
-      L.sort((a, b) => a - b);
-      return [1.05 / (L[Math.floor(L.length * 0.98)] + 0.05), el.textContent.trim().slice(0, 24)];
-    }).sort((a, b) => a[0] - b[0])[0];
-  });
+  const worst = await contrast(page, '#contact h2, #contact .lede, #contact .btn-line, #contact dt, #contact dd');
   ok(worst[0] >= 4.5, 'the words on the contact wall stand out', `at least ${worst[0].toFixed(1)}:1, at “${worst[1]}”`);
   await page.click('[data-copy]');
   await page.waitForTimeout(100);
   ok(await page.evaluate(() => navigator.clipboard.readText()) === 'contact@skystone.co' && /copied/.test(await page.textContent('[data-copy-note]')), 'the address can be copied');
   await context.close();
+}
+
+async function hours() {
+  const desk = { ...size, words: [[0, '.eyebrow, h1, .more, .hour'], ['.disciplines', '.disciplines h3, .disciplines p', 100], ['#process', '#process :is(h2, h3, p)']] };
+  const phone = { width: 390, height: 780, words: [[0, '.eyebrow, h1, .more, .hour'], ['.disciplines', '.disciplines h3, .disciplines p', 80], ['.stages', '.stages :is(h3, p)', 80]] };
+  await Promise.all([desk, phone].map(async ({ words: places, ...viewport }) => {
+    const { page, context } = await openStone(browser, BASE, { query: 'nointro&h=12', viewport, errors }), low = [];
+    let least = [99, '', 0];
+    for (const h of [2.5, 7, 8.5, 12.5, 16, 17.4, 18, 21]) {
+      await page.evaluate((h) => { window.__stone.now.hour = h; }, h);
+      for (const [where, sel, offset = 0] of places) {
+        await show(page, where, { offset, frames: 2 });
+        const c = await contrast(page, sel);
+        if (c[0] < least[0]) least = [...c, h];
+        if (c[0] < 4.5) low.push(`${c[0].toFixed(1)}:1 at ${h}, “${c[1]}”`);
+      }
+    }
+    ok(!low.length, `every word stands out from its light at eight hours of the day, ${viewport.width} px wide`, low.join('; ') || `at least ${least[0].toFixed(1)}:1, at “${least[1]}”, hour ${least[2]}`);
+    await context.close();
+  }));
 }
 
 async function words() {
@@ -163,7 +190,7 @@ async function less() {
   await bare.close();
 }
 
-const jobs = [wallAndServices, processAndContact, words, sizes, less].filter((job) => !process.env.ONLY || process.env.ONLY.split(',').includes(job.name));
+const jobs = [wallAndServices, processAndContact, hours, words, sizes, less].filter((job) => !process.env.ONLY || process.env.ONLY.split(',').includes(job.name));
 await Promise.all([0, 1, 2].map(async () => {
   while (jobs.length) { const job = jobs.shift(); try { await job(); } catch (e) { ok(false, `${job.name}: ${e.message.split('\n')[0]}`); } }
 }));

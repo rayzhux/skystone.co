@@ -1,4 +1,4 @@
-// The page's own behaviour: menu, bar, arrivals, copying the address, office hours. The stone is in /stone/.
+// The page's own behaviour: menu, bar, copying the address, office hours. The stone is in /stone/.
 const root = document.documentElement;
 const $ = (s, p = document) => p.querySelector(s);
 const $$ = (s, p = document) => [...p.querySelectorAll(s)];
@@ -9,6 +9,7 @@ function open(on) {
   root.classList.toggle('menu-open', on);
   menu.setAttribute('aria-expanded', String(on));
   menu.textContent = on ? 'Close' : 'Menu';
+  $$('main, .footer').forEach((el) => { el.inert = on; });      // while it is open, the page behind it is out of reach
 }
 if (menu && links) {
   menu.addEventListener('click', () => open(menu.getAttribute('aria-expanded') !== 'true'));
