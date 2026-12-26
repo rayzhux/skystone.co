@@ -92,7 +92,8 @@ function wake() {
   function say() {
     if (!note) return;
     const h = start(), s = sunAt(h);
-    note.innerHTML = s.day ? `Lit by the sun over Dubai, <b>${clock(h)}</b>` : `Night over Dubai, <b>${clock(h)}</b>. Lit from inside.`;
+    const time = `over Dubai, <b>${clock(h)}</b>`;
+    note.innerHTML = s.day ? `Lit by the sun ${time}` : s.alt > -6 ? `${s.rising ? 'Dawn' : 'Dusk'} ${time}` : `Night ${time}. Lit from inside.`;
     note.hidden = false;
   }
 
@@ -144,15 +145,18 @@ function wake() {
   function render() {
     const top = scrollY - now.pad, n = count;
     const u = {
-      ...noise, ...core.uniforms, ...fluid.uniforms(), uTime: now.time % 9000, uPx: scale, uView: [now.w, tall], uMiddle: [now.w / 2, now.pad + now.vh / 2], uTall: now.vh, uRoom: now.room,
+      ...noise, ...core.uniforms, ...fluid.uniforms(), uTime: now.time % 9000, uPx: scale, uView: [now.w, tall], uMiddle: [now.w * (0.5 + 0.10 * lean.x), now.pad + now.vh * (0.5 + 0.08 * lean.y)], uTall: now.vh, uRoom: now.room,
       uLean: [lean.x, lean.y], uHand: [hand.x, hand.y + now.pad, 150, 0.34 * hand.on],
     };
     if (n) slabs.begin(u, places.data, n);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, canvas.width, canvas.height);
     floor.draw({ uGlass: slabs.glass, uRects: places.rects, uThrow: places.thrown, uCount: n, uView: [now.w, tall], uRay: now.ray, uPage: PAGE });
-    if (n) slabs.draw(u, n);
-    canvas.style.transform = `translate3d(0, ${top}px, 0)`;
+    if (n) slabs.draw(u, n, places.turned);
+    // between two frames of ours the browser scrolls on. The canvas goes along with the words the slabs belong to, or
+    // stays with the screen while the wall does, so neither is ever seen to slip.
+    canvas.classList.toggle('held', places.held);
+    canvas.style.transform = `translate3d(0, ${places.held ? -now.pad : top}px, 0)`;
     root.classList.toggle('away', scrollY > now.vh * 0.3 || now.intro < 0.8);
     return n;
   }
@@ -189,7 +193,7 @@ function wake() {
   }
   function run() {
     cancelAnimationFrame(raf);
-    if (document.hidden || stepped) return;
+    if (document.hidden || stepped || !begun) return;
     last = performance.now();
     raf = requestAnimationFrame(frame);
   }
@@ -205,12 +209,20 @@ function wake() {
   document.addEventListener('visibilitychange', run, { signal });
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); cancelAnimationFrame(raf); root.classList.replace('live', 'no-stone'); }, { signal });
   canvas.addEventListener('webglcontextrestored', () => wake(), { signal });
-  step(1 / 60);
-  render();
-  root.classList.remove('no-stone');
-  root.classList.add('live');
-  run();
-  if (stepped) window.__stone = { now, places, core, fluid, hand, lean, layout, tick: step, render, step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) step(dt); return render(); } };
+  let begun = false;
+  function begin() {
+    if (signal.aborted || gl.isContextLost()) return;
+    if (!slabs.ready()) { requestAnimationFrame(begin); return; }
+    begun = true;
+    step(1 / 60);
+    render();
+    root.classList.remove('no-stone');
+    root.classList.add('live');
+    run();
+    if (stepped) expose();
+  }
+  const expose = () => { window.__stone = { now, places, core, fluid, hand, lean, layout, tick: step, render, step: (k = 1, dt = 1 / 60) => { for (let i = 0; i < k; i++) step(dt); return render(); } }; };
+  begin();
   return true;
 }
 

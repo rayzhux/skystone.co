@@ -15,10 +15,10 @@ const HEART = [[-0.05, 0.33], [0.06, 0.30], [0.05, 0.47], [0.03, 0.46], [0.08, 0
 export function createPlaces() {
   const all = (k) => [...document.querySelectorAll(`[data-stone="${k}"]`)];
   const [wall] = all('wall'), [lobby] = all('reception'), slabs = all('slab'), stages = all('stage'), rules = all('rule');
-  const pinned = document.getElementById('process');
+  const pinned = document.getElementById('process'), words = [...document.querySelectorAll('.contact-in > *')];
   const data = new Float32Array(MOST * STRIDE), rects = new Float32Array(MOST * 4), thrown = new Float32Array(MOST * 3);
   const lit = new Map();                     // how far each slab under the hand has lit up
-  let n = 0, hot = null, main = null, most = 0, hand = null, touched = false, stage = -1;
+  let n = 0, hot = null, main = null, most = 0, hand = null, touched = false, turned = false, held = false, stage = -1;
 
   for (const li of document.querySelectorAll('.disciplines li, .stages li, .client-list li')) {
     li.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') hot = li; });
@@ -33,7 +33,7 @@ export function createPlaces() {
   };
 
   /** Stand one slab at x, y, w, h (px on the screen) with its top left corner at (wx, wy) in the wall. */
-  function put(now, id, [x0, y, w0, h], { wx = 0, wy = 1, k = 1 / h, from = WALL, to = from, t = 0, light = 0, sun = [0, 0], here = 1, gold = -9, power = 0.78, reach = 1, long = 1 }) {
+  function put(now, id, [x0, y, w0, h], { wx = 0, wy = 1, k = 1 / h, from = WALL, to = from, t = 0, light = 0, sun = [0, 0], here = 1, gold = -9, power = 0.78, reach = 1, long = 1, turn = 0 }) {
     const x = now.snap(x0), w = now.snap(x0 + w0) - x;       // edges on whole pixels, so every joint is as thin as the next
     if (n >= MOST || w < 0.5 || h < 0.5 || here <= 0) return;
     if (y > now.vh + now.pad || y + h + h * long * now.ray[1] < -now.pad || x > now.w || x + w < 0) return;
@@ -41,8 +41,10 @@ export function createPlaces() {
     const size = w * Math.max(0, Math.min(y + h, now.vh) - Math.max(y, 0)) * (under ? 50 : 1);
     if (under) touched = true;
     if (size > most) { most = size; main = { id, x, y }; }
-    data.set([x, y + now.pad, w, h, wx, wy, k, 0, from, to, t, light, sun[0], sun[1], here, gold], n * STRIDE);
-    rects.set([x, y + now.pad, w, h], n * 4);
+    if (Math.abs(turn) < 1e-3) turn = 0; else turned = true;
+    data.set([x, y + now.pad, w, h, wx, wy, k, turn, from, to, t, light, sun[0], sun[1], here, gold], n * STRIDE);
+    const c = Math.cos(turn);                                // turned, it takes up less of the floor
+    rects.set([x + (w * (1 - c)) / 2, y + now.pad, w * c, h], n * 4);
     thrown.set([power * here, reach, long], n * 3);
     n++;
   }
@@ -52,6 +54,7 @@ export function createPlaces() {
     const W = box(wall), S = slabs.map(box), A = W[2] / W[3], sun = [now.sun[0] * A * (A > 1.5 ? 0.74 : 1), now.sun[1]];
     const row = S.length === 5 && Math.abs(S[0][1] - S[4][1]) < 2 && !now.calm;      // side by side, so they can travel
     const t = row ? clamp((now.vh - S[0][1]) / (now.vh * 0.76)) : 0;
+    if (row && t < 0.5 && S[0][1] > now.vh * 0.6) held = true;
     const low = W[2] > W[3] * 1.5, part = low ? 0.74 : 1;     // a low wall shows less of its height, and throws its light further
     for (let i = 0; i < 5; i++) {
       if (wall.dataset.missing === String(i)) continue;        // see 404.html
@@ -61,9 +64,10 @@ export function createPlaces() {
       if (!row || up < 1) { put(now, `wall${i}`, a, it); continue; }
       // down first, beside the heading; then along, under it, the slab with furthest to go leaving first
       const y = smooth(0, 0.62, t), x = smooth(0.36 + i * 0.028, 0.86 + i * 0.035, t), m = smooth(0.34 + i * 0.02, 0.96, t), g = glow(slabs[i], now);
+      const facing = hand && g > 0 ? 0.32 * g * hand.on * clamp((hand.x - s[0]) / s[2] - 0.5, -0.5, 0.5) : 0;      // it turns a little to whoever is looking
       const w = mix(a[2], s[2], x), h = mix(a[3], s[3], y), k = it.k, heart = [it.wx + (w / 2 + HEART[i][0] * h) * k, HEART[i][1] * h * k];
       put(now, `wall${i}`, [mix(a[0], s[0], x), mix(a[1], s[1], y) - g * 6 * x, w, h], {
-        ...it, wy: h * k, to: i + 1, t: m, light: 0.16 * g * x, sun: [mix(sun[0], heart[0], m), mix(sun[1], heart[1], m)], power: mix(0.78, 0.5, m),
+        ...it, wy: h * k, to: i + 1, t: m, turn: 0.86 * Math.sin(Math.PI * clamp((t - 0.30 - i * 0.03) / 0.56)) ** 2 + facing * x, light: 0.16 * g * x, sun: [mix(sun[0], heart[0], m), mix(sun[1], heart[1], m)], power: mix(0.78, 0.5, m),
       });
     }
     if (!row) S.forEach((s, i) => {
@@ -81,6 +85,7 @@ export function createPlaces() {
     if (now.calm) q = 0.62;
     else if (row) q = P[3] > now.vh * 1.3 ? clamp((-P[1] + now.vh * 0.10) / (P[3] - now.vh * 0.92)) : clamp((now.vh * 0.8 - B[0][1]) / (now.vh * 0.62));
     else q = clamp((now.vh * 0.72 - B[0][1]) / Math.max(1, B[3][1] - B[0][1] + h));
+    if (P[1] <= 0 && P[1] + P[3] >= now.vh && P[3] > now.vh * 1.3) held = true;
     const at = mix(0.06, 0.94, q) * width * k, band = { k, wy, from: BAND, sun: [at, 0.01], gold: at, power: 0.55 };
     const close = row && !now.calm ? smooth(now.vh * 1.02, now.vh * 0.40, B[0][1]) : 1;
     let x = 0;
@@ -111,11 +116,12 @@ export function createPlaces() {
   function reception(now) {
     if (!lobby) return;
     const b = box(lobby), m = b[2] > 860 ? 5 : 3, A = b[2] / b[3];
+    const foot = Math.max(...words.map((el) => el.getBoundingClientRect().bottom)), low = clamp((b[1] + b[3] - foot) / b[3], 0.16, 0.42);
     for (let i = 0; i < m; i++) {
       const x0 = Math.round((i * b[2]) / m), x1 = Math.round(((i + 1) * b[2]) / m);
-      const down = now.calm ? 0 : (1 - smooth(now.vh * (1.04 - 0.05 * i), now.vh * (0.52 - 0.04 * i), b[1])) * (24 + 34 * i);
+      const open = now.calm ? 0 : 1 - smooth(now.vh * (1.02 - 0.03 * i), now.vh * (0.50 - 0.03 * i), b[1]), down = open * (24 + 34 * i);
       put(now, `lobby${i}`, [b[0] + x0, b[1] + down, x1 - x0, b[3] - down], {
-        wx: (i / m - 0.5) * A, wy: 1 - down / b[3], k: 1 / b[3], from: LOBBY, sun: [now.sun[0] * A * 0.62, -0.015], power: 0.8, reach: 0.55,
+        wx: (i / m - 0.5) * A, wy: 1 - down / b[3], k: 1 / b[3], from: LOBBY, sun: [now.sun[0] * A * 0.62, -0.015], gold: low, power: 0.8, reach: 0.55, turn: -0.75 * open,
       });
     }
   }
@@ -125,12 +131,15 @@ export function createPlaces() {
     /** The slab under the hand, or else the largest one in view: the give in the stone is carried along by it. */
     get main() { return main; },
     get touched() { return touched; },
+    get turned() { return turned; },
+    /** Are they standing still on the screen while the page rolls by? */
+    get held() { return held; },
     /** Work out every slab for this moment. Returns how many there are. */
     lay(now, at) {
       n = most = 0;
       hand = at;
       main = null;
-      touched = false;
+      touched = turned = held = false;
       for (const part of [opening, horizon, table, reception]) part(now);
       return n;
     },

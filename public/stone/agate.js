@@ -41,10 +41,10 @@ float band(vec2 P, vec2 eye){
   return .05 + .50 * exp(-up * 1.9) * (.45 + .55 * side) + .42 * exp(-length(vec2(d.x * .42, up)) * 2.6);
 }
 
-// The wall that words stand on: dark and quiet above, with all the light low down.
-float lobby(vec2 P, vec2 eye){
-  float L = wall(vec2(P.x, P.y * 1.30 + .02), eye);
-  return L * mix(1., .42, smoothstep(.24, .58, P.y));
+// The wall that words stand on: dark and quiet behind them, with all the light below. low: how high the light may come.
+float lobby(vec2 P, vec2 eye, float low){
+  float L = wall(vec2(P.x, P.y * .43 / low + .02), eye);
+  return L * mix(1., .42, smoothstep(low - .09, low + .22, P.y));
 }
 
 // One figure for each discipline. f is in slab units: x from the middle, y up from the foot, one unit is its height.
@@ -96,7 +96,7 @@ float figure(float k, vec2 P, vec2 f){
   if (k < 4.5) return fitted(f);
   if (k < 5.5) return clear(f);
   if (k < 6.5) return band(P, vLight.xy);
-  return lobby(P, vLight.xy);
+  return lobby(P, vLight.xy, vLight.w);
 }
 // how deep this point of the slab lies: in the figure it has now, or on the way from one to another
 float depth(vec2 P, vec2 at){
@@ -158,7 +158,7 @@ vec3 stone(float L, vec2 g, vec2 P, vec2 d, float close){
   if (close < .5) return c;
 
   // metal in the joints between some layers. Behind words it keeps its voice down.
-  float quiet = vForm.x > 6.5 ? 1. - .72 * smoothstep(.30, .52, P.y) : 1.;
+  float quiet = vForm.x > 6.5 ? 1. - .72 * smoothstep(vLight.w - .03, vLight.w + .16, P.y) : 1.;
   for (int i = 0; i < 8; i++) {
     float w = uJoints[i].y * uPx * .5 * smoothstep(.36, .52, sw.w + .5 + .25 * sin(float(i) * 2.3)), x = (l - uJoints[i].x) / gl;
     if (abs(x) > w + 1.5 || w <= .05) continue;

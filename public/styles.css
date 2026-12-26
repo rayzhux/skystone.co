@@ -54,6 +54,7 @@ button { font: inherit; font-variation-settings: inherit; color: inherit; backgr
 /* ------------------------------------------------------------------ the stone */
 .stage { position: absolute; z-index: -1; inset: 0; overflow: hidden; pointer-events: none; }
 .stage canvas { position: absolute; top: 0; left: 0; width: 100%; opacity: 0; transition: opacity .35s linear; will-change: transform; }
+.stage canvas.held { position: fixed; }
 .live .stage canvas { opacity: 1; }
 .stone { position: relative; }
 /* where the canvas cannot run: a picture of each slab, and the same picture turned over and blurred for its light */

@@ -89,15 +89,17 @@ const SUNSET = P(['#170d25', '#3c1636', '#7c243c', '#bd4a34', '#e58440', '#f8bd6
 const DUSK = P(['#10102a', '#2a1f4c', '#5a305e', '#95485f', '#cf7a66', '#efb388', '#ffe9ca'], '#1c6072', '#e3b679', '#fff0de', '#ffb286', '#cf5f6a');
 const BLUE = P(['#0b0f26', '#19244c', '#323c74', '#625d90', '#a07d92', '#e6b18d', '#ffeacb'], '#8c3a52', '#dfba82', '#fff8ec', '#facfa0', '#d0918c');
 
-const RISE = [[-48, MIDNIGHT], [-15, NIGHT], [-8, FIRST], [-2.5, DAWN], [3, SUNRISE], [11, MORNING], [22, FORENOON], [36, NOON]];
-const SET = [[-48, MIDNIGHT], [-15, NIGHT], [-8.5, BLUE], [-3.5, DUSK], [2, SUNSET], [11, GOLDEN], [22, AFTERNOON], [36, NOON]];
-
 function blend(a, b, t) {
   return {
     ramp: a.ramp.map((c, i) => mix(c, b.ramp[i], t)), rock: mix(a.rock, b.rock, t), metal: mix(a.metal, b.metal, t),
     core: mix(a.core, b.core, t), mid: mix(a.mid, b.mid, t), rim: mix(a.rim, b.rim, t),
   };
 }
+// Red jasper does not turn into blue without going grey on the way, so where the mineral changes it goes through a third.
+const by = (a, b, rock) => ({ ...blend(a, b, 0.5), rock: lab(rock) });
+const RISE = [[-48, MIDNIGHT], [-15, NIGHT], [-8, FIRST], [-2.5, DAWN], [0.4, by(DAWN, SUNRISE, '#7d4676')], [3, SUNRISE], [11, MORNING], [22, FORENOON], [36, NOON]];
+const SET = [[-48, MIDNIGHT], [-15, NIGHT], [-8.5, BLUE], [-6, by(BLUE, DUSK, '#514084')], [-3.5, DUSK], [2, SUNSET], [6, by(SUNSET, GOLDEN, '#742649')], [11, GOLDEN], [22, AFTERNOON], [36, NOON]];
+
 export function paletteAt({ alt, rising }) {
   const K = rising ? RISE : SET;
   if (alt <= K[0][0]) return K[0][1];

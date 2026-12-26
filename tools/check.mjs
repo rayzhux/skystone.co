@@ -1,148 +1,173 @@
-// Functional checks for the site and the film, in a real browser. Run against the local build or the live site.
+// Functional checks for the site and its stone, in a real browser. Run against the local build or the live site.
 //
 // Usage: node tools/check.mjs [base-url]     e.g. node tools/check.mjs https://skystone.co
+//        ONLY=sizes,less node tools/check.mjs     only some of the groups, by function name
 // Terms that must never appear on the page can be added, one per line, to tools/banned.local.txt (not committed).
 import fs from 'node:fs';
-import { base, launch } from './lib.mjs';
+import { base, launch, openStone, show } from './lib.mjs';
 
 const server = await base(process.argv[2]);
 const BASE = server.url;
 let failed = 0;
-const ok = (c, m) => { if (!c) failed++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 const errors = [];
-const ready = (page) => page.waitForFunction(() => window.__film && window.__film.ready, null, { timeout: 60000 });
-const filmT = (page) => page.evaluate(() => window.__film.t);
+const ok = (c, m, more = '') => { if (!c) failed++; console.log(`${c ? 'PASS' : 'FAIL'}  ${m}${more === '' ? '' : `  (${more})`}`); };
+const tick = (page, n, dt = 1 / 30) => page.evaluate(({ n, dt }) => { for (let i = 0; i < n; i++) window.__stone.tick(dt); window.__stone.render(); }, { n, dt });
+// the slabs as they are drawn: place on the screen, figure, how far it has changed, how far it is turned
+const slabs = (page) => page.evaluate(() => { const { places, now, step } = window.__stone, n = step(1, 1 / 60); return Array.from({ length: n }, (_, i) => { const d = places.data.subarray(i * 16, i * 16 + 16); return { x: d[0], y: d[1] - now.pad, w: d[2], h: d[3], turn: d[7], figure: d[9], t: d[10], light: d[11] }; }); });
+// how far from the clean page a spot on the canvas is, 0 to 1
+const colour = (page, x, y) => page.evaluate(({ x, y }) => {
+  const { now, render } = window.__stone, c = document.getElementById('stone'), gl = c.getContext('webgl2'), k = c.width / now.w, px = new Uint8Array(4);
+  render();
+  gl.readPixels(Math.round(x * k), Math.round(c.height - (y + now.pad) * k), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  return [...px].slice(0, 3);
+}, { x, y });
 
 const banned = ['construction', 'real estate', 'China', 'manufacturing'];
 const local = new URL('./banned.local.txt', import.meta.url);
 if (fs.existsSync(local)) banned.push(...fs.readFileSync(local, 'utf8').split('\n').map((s) => s.trim()).filter(Boolean));
 
-const browser = await launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
-{
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const page = await ctx.newPage();
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await ready(page);
+const browser = await launch();
+const size = { width: 1200, height: 700 };
 
-  const t1 = await filmT(page);
-  await page.waitForTimeout(2500);
-  const t2 = await filmT(page);
-  ok(t2 - t1 > 1.5, `autoplay advances the film (${t1.toFixed(2)} -> ${t2.toFixed(2)})`);
-  ok(await page.evaluate(() => !document.querySelector('.player').hidden), 'player visible');
+async function wallAndServices() {
+  const { page, context } = await openStone(browser, BASE, { query: 'h=16', viewport: size, errors });
+  await tick(page, 2);
+  const early = (await slabs(page)).filter((s) => s.figure <= 1);
+  await tick(page, 100);
+  const wall = await slabs(page), r = await page.evaluate(() => { const b = document.querySelector('[data-stone="wall"]').getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; });
+  ok(early.every((s) => s.h < r[3] * 0.6) && wall.length === 5 && Math.abs(wall[0].h - r[3]) < 1 && Math.abs(wall[4].x + wall[4].w - r[0] - r[2]) < 2, 'the wall rises out of the floor and fills its place');
+  const [dark, bright, page0] = [await colour(page, r[0] + 60, r[1] + 40), await colour(page, r[0] + r[2] * 0.6, r[1] + r[3] + 30), await colour(page, 20, 690)];
+  ok(Math.max(...dark) < 120 && Math.min(...page0) > 245 && Math.min(...bright) < 240 && Math.max(...bright) > 225, 'and its light falls on the page', `stone ${dark}, light ${bright}, page ${page0}`);
+  await show(page, '.disciplines', { offset: 420 });
+  const half = await slabs(page);
+  ok(half.some((s) => s.turn > 0.3) && half.some((s) => s.t > 0.1 && s.t < 0.95), 'on the way to the services the slabs turn and change');
+  await show(page, '.disciplines', { offset: 100 });
+  const there = (await slabs(page)).slice(0, 5), want = await page.evaluate(() => [...document.querySelectorAll('[data-stone="slab"]')].map((e) => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; }));
+  ok(there.every((s, i) => s.figure === i + 1 && s.t === 1 && s.turn === 0 && Math.abs(s.x - want[i][0]) < 1.5 && Math.abs(s.w - want[i][2]) < 2 && Math.abs(s.h - want[i][3]) < 1.5), 'and each stands over its own discipline');
+  const b = want[1];
+  await page.mouse.move(b[0] + 20, b[1] + 60);
+  await tick(page, 2);
+  await page.mouse.move(b[0] + 120, b[1] + 120, { steps: 5 });
+  await tick(page, 25);
+  const lit = (await slabs(page))[1];
+  ok(lit.light > 0.1 && lit.turn !== 0, 'a slab lights up and turns a little under the pointer');
+  ok(await page.evaluate(() => window.__stone.fluid.uniforms().uGive === 1), 'and the stone gives');
+  await page.mouse.move(5, 690);
+  await tick(page, 700);
+  ok(await page.evaluate(() => window.__stone.fluid.uniforms().uGive === 0), 'then comes to rest');
+  await context.close();
+}
 
-  await page.click('[data-play]');
-  const p1 = await filmT(page);
-  await page.waitForTimeout(800);
-  ok(Math.abs((await filmT(page)) - p1) < 0.05, 'pause holds the frame');
-  ok(await page.getAttribute('[data-play]', 'aria-label') === 'Play film', 'pause button relabels to Play film');
-  await page.click('[data-play]');
-
-  const box = await page.locator('[data-track]').boundingBox();
-  await page.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2);
-  const s = await filmT(page);
-  ok(s > 10.5 && s < 12, `track click seeks (t=${s.toFixed(2)})`);
-  await page.focus('[data-track]');
-  await page.keyboard.press('Home');
-  ok((await filmT(page)) < 0.5, 'Home key seeks to the start');
-
-  await page.click('[data-sound]');
-  await page.waitForTimeout(1200);
-  ok(await page.getAttribute('[data-sound]', 'aria-pressed') === 'true', 'sound toggles on');
-  const a1 = await filmT(page);
-  await page.waitForTimeout(1000);
-  const a2 = await filmT(page);
-  ok(a2 - a1 > 0.7 && a2 - a1 < 1.4, `audio clock drives the film (${(a2 - a1).toFixed(2)}s per 1s)`);
-  await page.click('[data-sound]');
-  ok(await page.getAttribute('[data-sound]', 'aria-pressed') === 'false', 'sound toggles off');
-
-  // the page title stays up through the chapters and steps aside for the mark
-  const quiet = async (t) => {
-    await page.evaluate((x) => window.__film.seek(x), t);
-    await page.waitForTimeout(200);
-    return page.evaluate(() => document.querySelector('.hero-lockup').classList.contains('is-quiet'));
-  };
-  const q1 = await quiet(5), q2 = await quiet(13.2);
-  ok(!q1 && q2, `page title stays up for the chapters and yields to the mark (${q1}, ${q2})`);
-
-  const titles = [];
-  for (const t of [2.5, 4.5, 6.5, 8.5, 10.5]) {
-    await page.evaluate((x) => window.__film.seek(x), t);
-    await page.waitForTimeout(120);
-    titles.push(await page.evaluate(() => [...document.querySelectorAll('.ft-chapter')]
-      .filter((e) => e.style.display !== 'none').map((e) => e.innerText.replace(/\s+/g, ' ').trim()).join('|')));
-  }
-  ok(titles.every((x) => x) && /Investment Advisory/.test(titles[0]) && /Strategic Insights/.test(titles[4]), `chapter titles: ${titles.join(' / ')}`);
-
-  await page.evaluate(() => document.querySelector('#services').scrollIntoView());
-  await page.waitForTimeout(600);
-  await page.click('.svc-still[data-seek="9.5"]');
-  await page.waitForTimeout(1500);
-  const j = await page.evaluate(() => ({ t: window.__film.t, y: scrollY }));
-  ok(j.t >= 9.5 && j.t < 11.5 && j.y < 5, `"Watch in the film" jumps to its chapter and scrolls up (t=${j.t.toFixed(2)}, y=${j.y})`);
-
-  await page.evaluate(() => window.scrollTo(0, document.querySelector('#practice').offsetTop + 400));
-  await page.waitForTimeout(500);
-  const c1 = await filmT(page);
-  await page.waitForTimeout(800);
-  ok(Math.abs((await filmT(page)) - c1) < 0.05, 'film stops rendering once the practice section covers it');
-
-  const office = await page.textContent('[data-office]');
-  ok(/Open now|Closed/.test(office), `office status: "${office.trim()}"`);
-  await page.evaluate(() => document.querySelector('#contact').scrollIntoView());
+async function processAndContact() {
+  const { page, context } = await openStone(browser, BASE, { query: 'nointro&h=16', viewport: size, errors, permissions: ['clipboard-read', 'clipboard-write'] });
+  const later = () => page.evaluate(() => document.querySelectorAll('.stages .is-later').length), seen = [];
+  const span = await page.evaluate(() => document.getElementById('process').offsetHeight - innerHeight);
+  for (const p of [0, 0.35, 0.65, 1]) { await show(page, '#process', { offset: -span * p }); seen.push(await later()); }
+  ok(seen[0] === 3 && seen.at(-1) === 0 && seen.every((n, i) => !i || n <= seen[i - 1]), 'the light passes the four stages one by one', seen.join(', '));
+  await show(page, '#contact');
+  // white words need dark stone: measure behind each of them, at the end of the page's day
+  const worst = await page.evaluate(() => {
+    const { now, render } = window.__stone, c = document.getElementById('stone'), gl = c.getContext('webgl2'), k = c.width / now.w;
+    const lin = (v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    render();
+    return [...document.querySelectorAll('#contact h2, #contact .lede, #contact .btn-line, #contact dt, #contact dd')].map((el) => {
+      const r = el.getBoundingClientRect(), w = Math.max(1, Math.round(r.width * k)), h = Math.max(1, Math.round(r.height * k)), px = new Uint8Array(w * h * 4);
+      if (r.top < 0 || r.bottom > innerHeight) return [99, ''];
+      gl.readPixels(Math.round(r.left * k), Math.round(c.height - (r.bottom + now.pad) * k), w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      const L = [];
+      for (let i = 0; i < px.length; i += 16) L.push(0.2126 * lin(px[i]) + 0.7152 * lin(px[i + 1]) + 0.0722 * lin(px[i + 2]));
+      L.sort((a, b) => a - b);
+      return [1.05 / (L[Math.floor(L.length * 0.98)] + 0.05), el.textContent.trim().slice(0, 24)];
+    }).sort((a, b) => a[0] - b[0])[0];
+  });
+  ok(worst[0] >= 4.5, 'the words on the contact wall stand out', `at least ${worst[0].toFixed(1)}:1, at “${worst[1]}”`);
   await page.click('[data-copy]');
-  await page.waitForTimeout(200);
-  const cs = await page.textContent('.copy-status');
-  ok(/Copied|contact@skystone\.co/.test(cs), `copy address feedback "${cs}"`);
+  await page.waitForTimeout(100);
+  ok(await page.evaluate(() => navigator.clipboard.readText()) === 'contact@skystone.co' && /copied/.test(await page.textContent('[data-copy-note]')), 'the address can be copied');
+  await context.close();
+}
 
+async function words() {
+  const { page, context } = await openStone(browser, BASE, { query: 'nointro', viewport: size, errors });
   const text = await page.evaluate(() => document.body.innerText + ' ' + document.head.innerHTML);
   const hits = banned.filter((w) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\b|$)`, 'i').test(text));
-  ok(hits.length === 0, `no retired or excluded terms on the page (${banned.length} checked${hits.length ? ': ' + hits.join(', ') : ''})`);
-  const fonts = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')));
-  ok(fonts.includes('Geist') && fonts.includes('Geist Mono'), `fonts loaded: ${[...new Set(fonts)].join(', ')}`);
-  await ctx.close();
+  ok(!hits.length, `no retired or excluded terms on the page (${banned.length} checked)`, hits.join(', '));
+  ok(text.includes('This website is for informational purposes only and does not constitute financial, legal, or investment advice.') && text.includes('Skystone Partners L.L.C-FZ') && text.includes('© 2024–2026'), 'legal copy is in place');
+  ok(/Open now|Closed now/.test(await page.textContent('[data-office]')), 'office hours', (await page.textContent('[data-office]')).trim());
+  ok(/Dubai, \d\d:\d\d/.test(await page.textContent('[data-hour]')), 'the wall says what lights it', (await page.textContent('[data-hour]')).trim());
+  const fonts = await page.evaluate(() => [...new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')))]);
+  ok(fonts.includes('Commissioner'), 'the typeface loads', fonts.join(', '));
+  const outside = await page.evaluate(() => performance.getEntriesByType('resource').map((r) => new URL(r.name).host).filter((h) => h !== location.host && !/^fonts\.(googleapis|gstatic)\.com$/.test(h) && !/cloudflareinsights/.test(h)));
+  ok(!outside.length, 'nothing is loaded from anywhere the privacy page does not name', [...new Set(outside)].join(', '));
+  const stores = await page.evaluate(() => [document.cookie, localStorage.length, sessionStorage.length].join());
+  ok(stores === ',0,0', 'no cookies and nothing stored');
+  await context.close();
 }
-{
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-  const page = await ctx.newPage();
-  page.on('pageerror', (e) => errors.push('mobile: ' + e.message));
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await ready(page);
-  await page.tap('.nav-menu');
+
+async function sizes() {
+  const spills = [];
+  const { page, context } = await openStone(browser, BASE, { query: 'nointro&h=11', viewport: { width: 320, height: 640 }, errors });
+  for (const width of [320, 390, 600, 768, 961, 1024, 1180, 1440, 2200]) {
+    await page.setViewportSize({ width, height: 700 });
+    await page.waitForTimeout(60);
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) spills.push(width);
+  }
+  ok(!spills.length, 'nothing spills sideways from 320 to 2200 px', spills.join(', '));
+  await context.close();
+
+  const small = await openStone(browser, BASE, { query: 'nointro&h=11', viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true, errors }), p = small.page;
+  await show(p, 0);
+  await p.tap('[data-menu]');
+  await p.waitForTimeout(400);
+  ok(await p.getAttribute('[data-menu]', 'aria-expanded') === 'true' && await p.isVisible('.links a[href="#process"]'), 'the menu opens on a phone');
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('.links a[href="#process"]', { state: 'hidden', timeout: 4000 }).catch(() => {});
+  ok(!(await p.isVisible('.links a[href="#process"]')), 'Escape closes it');
+  await p.tap('[data-menu]');
+  await p.waitForTimeout(400);
+  await p.tap('.links a[href="#process"]');
+  await p.waitForTimeout(1200);
+  const at = await p.evaluate(() => document.getElementById('process').getBoundingClientRect().top);
+  ok(await p.getAttribute('[data-menu]', 'aria-expanded') === 'false' && Math.abs(at) < 200, 'following a link closes it and goes there', `${Math.round(at)} px from the top`);
+  await small.context.close();
+}
+
+async function less() {
+  const calm = await openStone(browser, BASE, { query: 'h=16', viewport: size, reducedMotion: 'reduce', errors });
+  await tick(calm.page, 60);
+  await show(calm.page, '.disciplines', { offset: 420 });
+  ok((await slabs(calm.page)).every((s) => s.turn === 0) && await calm.page.evaluate(() => window.__stone.now.time === 0 && document.getElementById('process').offsetHeight < innerHeight * 1.6), 'reduced motion: the stone is still, nothing travels and nothing is pinned');
+  await calm.context.close();
+
+  const lost = await openStone(browser, BASE, { query: 'nointro&h=11', viewport: size, errors });
+  await lost.page.evaluate(() => { const gl = document.getElementById('stone').getContext('webgl2'); window.__gl = gl.getExtension('WEBGL_lose_context'); window.__was = window.__stone; window.__gl.loseContext(); });
+  await lost.page.waitForTimeout(300);
+  ok(await lost.page.evaluate(() => document.documentElement.classList.contains('no-stone')), 'if the graphics are lost, pictures stand in for them');
+  await lost.page.evaluate(() => window.__gl.restoreContext());
+  await lost.page.waitForFunction(() => window.__stone !== window.__was, null, { timeout: 20000 }).catch(() => {});
+  ok(await lost.page.evaluate(() => window.__stone !== window.__was && document.documentElement.className.includes('live') && !document.documentElement.className.includes('no-stone')), 'and they come back');
+  await lost.context.close();
+
+  const bare = await browser.newContext({ viewport: size }), page = await bare.newPage(), missing = [];
+  page.on('response', (r) => { if (r.status() >= 400 && !/no-such-page/.test(r.url())) missing.push(r.url()); });
+  await page.addInitScript(() => { const get = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...a) { return /webgl/.test(kind) ? null : get.call(this, kind, ...a); }; });
+  await page.goto(`${BASE}/`, { waitUntil: 'load' });
   await page.waitForTimeout(400);
-  ok(await page.getAttribute('.nav-menu', 'aria-expanded') === 'true', 'mobile menu opens');
-  await page.tap('.nav-links a[href="#process"]');
-  await page.waitForTimeout(900);
-  ok(await page.getAttribute('.nav-menu', 'aria-expanded') === 'false', 'mobile menu closes after navigating');
-  await ctx.close();
+  const stills = await page.evaluate(() => [...document.querySelectorAll('.stone')].filter((e) => !/stills\/[\w-]+\.jpg/.test(getComputedStyle(e).backgroundImage)).length);
+  ok(stills === 0 && !(await page.isVisible('[data-hour]')), 'no WebGL: every slab has its picture, and nothing talks about the sun');
+  const p = await page.goto(`${BASE}/privacy/`, { waitUntil: 'load' });
+  ok(p.status() === 200 && /Privacy/.test(await page.textContent('h1')) && (await page.textContent('main')).includes('Cloudflare Web Analytics'), 'privacy page', p.status());
+  const n = await page.goto(`${BASE}/no-such-page`, { waitUntil: 'load' });
+  ok(n.status() === 404 && /isn’t here/.test(await page.textContent('h1')), 'unknown addresses are a 404', n.status());
+  ok(!missing.length, 'no missing files', missing.join(', '));
+  await bare.close();
 }
-{
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
-  const page = await ctx.newPage();
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await ready(page);
-  const r1 = await filmT(page);
-  await page.waitForTimeout(1200);
-  ok(r1 === (await filmT(page)) && r1 > 13 && r1 < 14.3, `reduced motion holds the end-card still (t=${r1})`);
-  ok(await page.getAttribute('[data-play]', 'aria-label') === 'Play film', 'reduced motion offers Play');
-  const res = await page.goto(BASE + '/privacy/', { waitUntil: 'networkidle' });
-  const h1 = await page.textContent('h1');
-  ok(res.status() === 200 && /Privacy/.test(h1), `privacy page (${res.status()}, "${h1.trim()}")`);
-  const missing = await page.goto(BASE + '/no-such-page', { waitUntil: 'networkidle' });
-  ok(missing.status() === 404, `unknown paths are a 404 (${missing.status()})`);
-  await ctx.close();
-}
+
+const jobs = [wallAndServices, processAndContact, words, sizes, less].filter((job) => !process.env.ONLY || process.env.ONLY.split(',').includes(job.name));
+await Promise.all([0, 1, 2].map(async () => {
+  while (jobs.length) { const job = jobs.shift(); try { await job(); } catch (e) { ok(false, `${job.name}: ${e.message.split('\n')[0]}`); } }
+}));
 await browser.close();
-{
-  const b = await launch({ args: ['--disable-webgl', '--disable-webgl2'] });
-  const page = await b.newPage({ viewport: { width: 1280, height: 800 } });
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await page.waitForTimeout(1500);
-  const fb = await page.evaluate(() => ({ fallback: document.getElementById('film').classList.contains('is-fallback'), hidden: document.querySelector('.player').hidden }));
-  ok(fb.fallback && fb.hidden, 'no WebGL: poster fallback, player hidden');
-  await b.close();
-}
 await server.close();
-console.log(errors.length ? 'page errors:\n' + errors.join('\n') : 'no page errors');
+console.log(errors.length ? `page errors:\n${[...new Set(errors)].join('\n')}` : 'no page errors');
 if (failed || errors.length) process.exit(1);
