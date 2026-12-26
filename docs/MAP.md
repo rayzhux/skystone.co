@@ -141,7 +141,7 @@ They run the real page in headless Chromium. On a machine without a graphics car
 
 | Command | What it does |
 | --- | --- |
-| `node tools/check.mjs [map] [words] [phonewords] [page] [phone] [still] [pages]` | The checks; all of them by default. `words` measures the contrast of every line of type against the finished drawing at forty heights |
+| `node tools/check.mjs [map] [words] [lowwords] [phonewords] [page] [links] [phone] [still] [pages]` | The checks; all of them by default. The three about words measure the contrast of every line of type against the finished drawing at about forty heights |
 | `node tools/perf.mjs [laptop] [desktop] [phone]` | Milliseconds a frame for every landscape |
 | `node tools/pictures.mjs [key] [still] [og] [icon]` | Makes the small pictures, the fallback pictures, the sharing card and the icon from the map. **Run it after any change to how a landscape looks** |
 | `node tools/land.mjs [coast] [massif] [dunes]` | Makes the terrain files |

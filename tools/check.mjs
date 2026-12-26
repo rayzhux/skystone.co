@@ -1,7 +1,7 @@
 // Functional checks for the site and its map, in a real browser. Run against the local build or the live site.
 //
 //   node tools/check.mjs [base-url] [part …]      e.g. node tools/check.mjs https://skystone.co
-//   parts: map words phonewords page phone still pages       (all of them unless some are named)
+//   parts: map words lowwords phonewords page links phone still pages       (all of them unless some are named)
 //
 // On a machine without a graphics card set SOFTWARE_GL=1. Terms that must never appear on the page can be added, one
 // per line, to tools/banned.local.txt (not committed).
@@ -114,6 +114,7 @@ const parts = {
 
   // the words can be read wherever the reader stops: their colour is compared with what is drawn behind them
   words: () => legible('wide', {}, 40),
+  lowwords: () => legible('low window', { viewport: { width: 1180, height: 600 } }, 40),
   phonewords: () => legible('phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, 36),
 
   // the page itself: menu, key, office hours, copy button, terms, fonts
@@ -151,6 +152,25 @@ const parts = {
     const wide = [];
     for (const [width, height] of [[1024, 700], [1280, 640], [1920, 1080], [2560, 1080]]) { const p = await open('/?hold', { viewport: { width, height } }); wide.push([width, await p.evaluate(() => { const panel = document.querySelector('.svc-panel').getBoundingClientRect(), stage = document.querySelector('.svc-stage').getBoundingClientRect(); return [document.documentElement.scrollWidth - innerWidth, Math.round(panel.height), Math.round(stage.height - 64)]; })]); await p.context().close(); }
     ok(wide.every(([, [over, need, room]]) => over <= 0 && need <= room), `nothing spills over at any width (${wide.map(([w, [o, n, r]]) => `${w}: ${o}, key ${n} of ${r}`).join('; ')})`);
+  },
+
+  // a link puts the reader in front of the words, clear of the menu, whatever the shape of the window
+  async links() {
+    for (const [width, height] of [[1440, 900], [1180, 600], [820, 1180], [390, 844], [360, 640]]) {
+      const page = await open('/?hold', { viewport: { width, height } }), poor = [];
+      await page.addStyleTag({ content: SETTLE });
+      for (const id of ['practice', 'services', 'process', 'clients', 'contact']) {
+        await page.evaluate((i) => document.getElementById(i).scrollIntoView(), id);
+        await page.waitForTimeout(60);
+        const at = await page.evaluate((i) => {
+          const box = (e) => e.getBoundingClientRect(), all = document.getElementById(i), seen = (q) => [...all.querySelectorAll(q)].find((e) => box(e).height && !e.closest('.svc-twin'));
+          return { menu: box(document.querySelector('.wordmark')).bottom, from: box(seen('.kicker')).top, to: box(seen('h2')).bottom, rules: i === 'process' ? box(seen('.stage')).top : null, button: i === 'contact' ? box(seen('.btn')).bottom : null };
+        }, id);
+        if (at.from < at.menu + 4 || at.to > height * 0.62 || (at.rules && at.rules < at.to + 6) || (at.button && at.button > height)) poor.push(`${id} ${JSON.stringify(at)}`);
+      }
+      ok(!poor.length, `at ${width} by ${height} every link lands on its words${poor.length ? `; not: ${poor.join('; ')}` : ''}`);
+      await page.context().close();
+    }
   },
 
   // phones: the menu, the one-column flow, nothing wider than the screen

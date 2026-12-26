@@ -85,13 +85,16 @@ orange for the dunes, green for the wadis, teal for the sheets, lapis for the ni
 They are in `public/map/atlas.js`.
 
 - Text on paper is at least 4.5 to 1 against what is really behind it, lines and all, and so is text on night. The
-  check measures this on the finished drawing at forty heights of the page, wide and on a phone.
+  check measures this on the finished drawing at forty heights of the page: wide, in a low window and on a phone.
 - Between paper and night there is always an edge, never a fade, because words cannot be read half-way.
 
 ## Layout
 
 Words stand on the left and the landscape has the right. On phones the words stand at the foot of the screen and the
 landscape above them.
+
+Each section opens on its landscape, so its words come a little later. Links in the menu go further in, to where the
+heading, and on Contact the email button too, are in front of the reader (`scroll-margin-top` in `styles.css`).
 
 1. **The offer** is on the first screen with its button, over the coast.
 2. **Practice**: heading, the gold line across the whole screen, the lede and two short columns, four facts.

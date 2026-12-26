@@ -183,7 +183,7 @@ main, .footer { position: relative; z-index: 1; }
 /* the open stretch under the stages is where day comes in */
 .process { height: 290vh; padding-bottom: 42vh; }
 .process-stage { position: sticky; top: 0; height: 100vh; height: 100svh; }
-.process-stage .wrap { display: flex; flex-direction: column; justify-content: space-between; height: 100%; padding-top: clamp(300px, 49vh, 560px); padding-bottom: clamp(38px, 7.4vh, 84px); }
+.process-stage .wrap { display: flex; flex-direction: column; justify-content: space-between; height: 100%; padding-top: clamp(200px, min(49vh, 100vh - 372px), 560px); padding-bottom: clamp(38px, 7.4vh, 84px); }
 .process-head { width: fit-content; }
 .process .display { font-size: clamp(40px, min(5vw, 9vh), 92px); }
 .stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(20px, 2.6vw, 46px); }
@@ -229,6 +229,23 @@ main, .footer { position: relative; z-index: 1; }
 .footer-meta a { text-underline-offset: 4px; }
 .footer-meta a:hover { color: var(--second); }
 
+/* ---------------------------------------------------------------- where a link lands */
+/* sections open on their landscape; a link goes further in, to where the words are in front of the reader */
+#practice { scroll-margin-top: -24vh; }
+#clients { scroll-margin-top: -32vh; }
+#contact { scroll-margin-top: -46vh; }
+
+/* ---------------------------------------------------------------- low windows, such as a small laptop */
+@media (min-width: 900px) and (max-height: 720px) {
+  .kicker { margin-bottom: 10px; }
+  .svc-stage { padding-top: 70px; }
+  .svc-list { margin-top: 16px; }
+  .svc h3 button { padding: 6px 0; }
+  .svc h3 img { width: 48px; height: 32px; }
+  .svc-more p { padding-left: 64px; font-size: 15.5px; line-height: 1.5; }
+  .svc.is-now .svc-more p { padding-bottom: 12px; }
+}
+
 /* ---------------------------------------------------------------- phones and narrow windows: everything in one flow */
 @media (max-width: 899px) {
   body { font-size: 16.5px; }
@@ -243,6 +260,12 @@ main, .footer { position: relative; z-index: 1; }
   .nav-links a { width: fit-content; padding: 10px 0; font-family: var(--serif); font-size: 40px; font-weight: 400; line-height: 1.1; }
   .nav.is-open .nav-links { opacity: 1; visibility: visible; transition: opacity 260ms linear; }
   .nav.is-open .wordmark { position: relative; z-index: 2; }
+
+  #practice { scroll-margin-top: -30vh; }
+  #services { scroll-margin-top: 18vh; }
+  #process { scroll-margin-top: -42vh; }
+  #clients { scroll-margin-top: -58vh; }
+  #contact { scroll-margin-top: -44vh; }
 
   .hero { padding-bottom: calc(max(34px, 5.4vh) + var(--safe-foot)); }
   .place { left: var(--pad); right: auto; bottom: calc(10px + var(--safe-foot)); text-align: left; font-size: 12.5px; }

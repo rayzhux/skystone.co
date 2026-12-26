@@ -19,6 +19,8 @@ export function measure(box) {
   // beside the key to the disciplines the stretches are empty steps; in one narrow column each discipline carries its own
   const wanted = flowing.matches ? '[data-plate]:not(.svc-step), [data-plate-flow]' : '[data-plate]';
   page.stops = $$(wanted).map((el) => { const r = el.getBoundingClientRect(); return { plate: plates[el.dataset.plate || el.dataset.plateFlow], top: r.top + scrollY, end: r.bottom + scrollY, quick: el.matches('.svc-step'), words: $('[data-pin]', el) }; });
+  // what stands between two stretches, such as the heading over the disciplines on a phone, belongs to the second
+  page.stops.forEach((s, i, all) => { if (i) s.top = Math.min(s.top, all[i - 1].end); });
   page.runs = [];
   page.stops.forEach((s, i) => { const last = page.runs.at(-1); if (last && last.dark === s.plate.dark) last.to = i; else page.runs.push({ dark: s.plate.dark, from: i, to: i }); });
 }
