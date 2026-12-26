@@ -90,7 +90,7 @@ export function createPlaces() {
     if (now.calm) q = 0.62;
     else if (row) q = P[3] > now.vh * 1.3 ? clamp((-P[1] + now.vh * 0.10) / (P[3] - now.vh * 0.92)) : clamp((now.vh * 0.8 - B[0][1]) / (now.vh * 0.62));
     else q = clamp((now.vh * 0.72 - B[0][1]) / Math.max(1, B[3][1] - B[0][1] + h));
-    if (P[1] <= 0 && P[1] + P[3] >= now.vh && P[3] > now.vh * 1.3) held = true;
+    if (row && P[1] <= 0 && P[1] + P[3] >= now.vh && P[3] > now.vh * 1.3) held = true;
     const at = mix(0.06, 0.94, q) * width * k, band = { k, wy, from: BAND, sun: [at, 0.01], gold: at, power: 0.55 };
     const close = row && !now.calm ? smooth(now.vh * 1.02, now.vh * 0.40, B[0][1]) : 1;
     let x = 0;

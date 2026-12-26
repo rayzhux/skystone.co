@@ -6,6 +6,7 @@ import { createProgram, createPair, FULLSCREEN_VS } from './gl.js';
 // Lengths are in heights of the canvas, y up. uShift: how far the slabs have moved on the screen since the last step.
 const HEAD = `#version 300 es
 precision highp float;
+precision highp sampler2D;
 in vec2 vUv;
 out vec4 o;
 uniform float uAspect, uDt;

@@ -1,8 +1,7 @@
 // What the stone looks like. A slab asks two things of this file: how deep a point lies in the stone (`field`), and
 // what the light makes of it there (`stone`). Depth runs from 0, the dark outside, to 1, the light heart.
 export const AGATE = `
-uniform sampler2D uNoise, uSwell, uRamp;
-uniform highp sampler2D uCore;
+uniform sampler2D uNoise, uSwell, uRamp, uCore;
 uniform vec2 uJoints[8];              // depths at which a joint is filled with metal, and how wide it is
 uniform vec3 uRock, uMetal, uHeart, uMid, uRim;
 uniform float uSeed, uTime, uPx;      // uPx: device pixels per CSS pixel

@@ -53,6 +53,7 @@ void main(){
 const FS = `#version 300 es
 precision highp float;
 precision highp int;
+precision highp sampler2D;            // phones would read at half precision, and the thin gold lines would tremble
 in vec2 vL;
 in float vIn;
 flat in float vShow;
