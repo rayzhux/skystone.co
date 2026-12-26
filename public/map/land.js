@@ -1,9 +1,10 @@
 // Reads the landscapes made by tools/land.mjs: real heights around Dubai, packed as a wavelet and gzipped.
 // Runs in a worker, so unpacking a million heights never holds up the page.
 //
-// Ask it for { name, url, size } and it answers { name, size, layers, lines }: the first layer is height in metres,
-// the second (where there is sea) the distance from the shore in pixels of the full picture, positive on land. A
-// file that holds only distances, like the name, is asked for with `raise`, and is given an even height.
+// Give it { name, file, size }, where the file is its bytes or its address, and it answers { name, size, layers,
+// lines }: the first layer is height in metres, the second (where there is sea) the distance from the shore in pixels
+// of the full picture, positive on land. A file that holds only distances, like the name, is asked for with `raise`,
+// and is given an even height.
 
 const N = 1024, LEVELS = 5;
 const A = [-1.586134342, -0.05298011854, 0.8829110762, 0.4435068522], K = 1.149604398;
@@ -47,9 +48,9 @@ function unpack(bytes, start, step, size) {
   return a;
 }
 
-export async function read(url, size, raise = false) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+export async function read(file, size, raise = false) {
+  const res = typeof file === 'string' ? await fetch(file) : new Response(file);
+  if (!res.ok) throw new Error(`${file}: ${res.status}`);
   const stream = res.body.pipeThrough(new DecompressionStream('gzip'));
   const bytes = new Uint8Array(await new Response(stream).arrayBuffer()), view = new DataView(bytes.buffer);
   const count = view.getUint32(0, true), layers = [];
@@ -63,9 +64,9 @@ export async function read(url, size, raise = false) {
 }
 
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
-  self.onmessage = async ({ data: { name, url, size, raise } }) => {
+  self.onmessage = async ({ data: { name, file, size, raise } }) => {
     try {
-      const land = await read(url, size, raise);
+      const land = await read(file, size, raise);
       self.postMessage({ name, ...land }, [...land.layers.map((l) => l.buffer), ...(land.lines ? [land.lines.buffer] : [])]);
     } catch (error) {
       self.postMessage({ name, error: String(error) });

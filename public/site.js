@@ -41,7 +41,8 @@ const PLACES = {
   dunes: () => 'The dunes of Liwa',
   wadis: () => 'Wadi Bih and the streams that feed it',
   sheets: () => 'The same mountains in sheets 125 metres thick',
-  night: () => `The stars over Dubai at ${time()}, looking north`,
+  // the map turns the sky to this minute; its still picture does not
+  night: () => (document.documentElement.classList.contains('has-stills') ? 'The stars over Dubai, looking north' : `The stars over Dubai at ${time()}, looking north`),
   ridges: () => 'Sunrise over the Hajar Mountains',
 };
 let shown = '';

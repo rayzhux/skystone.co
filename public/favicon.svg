@@ -1,5 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#0B0C10"/>
-  <text x="28" y="47" text-anchor="middle" font-family="Geist, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-weight="700" font-size="44" letter-spacing="-2" fill="#F4F2EE">S</text>
-  <circle cx="48.5" cy="43" r="5" fill="#F2A65E"/>
+  <!-- the first letter of the name as an island: a gold shore, and the water lines around it -->
+  <clipPath id="c"><rect width="64" height="64" rx="13"/></clipPath>
+  <defs><path id="s" d="M42.72 39.98Q42.72 37.39 41.6 35.61Q40.48 33.84 38.66 32.65Q36.84 31.45 33.84 30.11Q30.5 28.56 28.68 27.46Q26.86 26.37 25.84 24.87Q24.82 23.37 24.82 21.18Q24.82 18.14 26.66 16.37Q28.51 14.6 31.6 14.6Q36.74 14.6 39.23 19.73Q40.48 22.28 41.27 25.62L41.77 25.47L41.27 14.6H40.63L39.43 16.99Q37.39 15.4 35.61 14.7Q33.84 14 31.8 14Q28.86 14 26.54 15.22Q24.22 16.44 22.9 18.61Q21.58 20.78 21.58 23.52Q21.58 26.22 22.8 28.09Q24.02 29.96 25.87 31.13Q27.71 32.3 30.45 33.5Q33.8 34.94 35.64 36.04Q37.48 37.14 38.56 38.68Q39.63 40.23 39.63 42.47Q39.63 45.66 37.61 47.53Q35.59 49.4 32 49.4Q27.81 49.4 25.27 46.56Q24.02 45.16 23.25 43.27Q22.48 41.37 21.73 37.98L21.28 38.08L21.93 50H22.58L23.62 47.26Q25.17 48.55 27.36 49.28Q29.56 50 31.9 50Q34.99 50 37.46 48.7Q39.93 47.41 41.32 45.14Q42.72 42.87 42.72 39.98Z"/></defs>
+  <g clip-path="url(#c)" stroke-linejoin="round" fill="none">
+    <rect width="64" height="64" fill="#0a2140"/>
+    <use href="#s" stroke="#3f77a0" stroke-width="37"/><use href="#s" stroke="#0a2140" stroke-width="34.8"/>
+    <use href="#s" stroke="#5694bb" stroke-width="27.4"/><use href="#s" stroke="#0a2140" stroke-width="25"/>
+    <use href="#s" stroke="#74b4d6" stroke-width="18.4"/><use href="#s" stroke="#0a2140" stroke-width="15.8"/>
+    <use href="#s" stroke="#e8ae4c" stroke-width="4.6"/><use href="#s" fill="#fff" stroke="#fff" stroke-width=".9"/>
+  </g>
 </svg>

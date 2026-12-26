@@ -1,148 +1,216 @@
-// Functional checks for the site and the film, in a real browser. Run against the local build or the live site.
+// Functional checks for the site and its map, in a real browser. Run against the local build or the live site.
 //
-// Usage: node tools/check.mjs [base-url]     e.g. node tools/check.mjs https://skystone.co
-// Terms that must never appear on the page can be added, one per line, to tools/banned.local.txt (not committed).
+//   node tools/check.mjs [base-url] [part …]      e.g. node tools/check.mjs https://skystone.co
+//   parts: map words phonewords page phone still pages       (all of them unless some are named)
+//
+// On a machine without a graphics card set SOFTWARE_GL=1. Terms that must never appear on the page can be added, one
+// per line, to tools/banned.local.txt (not committed).
 import fs from 'node:fs';
 import { base, launch } from './lib.mjs';
 
-const server = await base(process.argv[2]);
-const BASE = server.url;
+const given = process.argv.slice(2), address = given.find((a) => a.startsWith('http')), named = given.filter((a) => !a.startsWith('http'));
+const server = await base(address), BASE = server.url, browser = await launch(), errors = [];
 let failed = 0;
 const ok = (c, m) => { if (!c) failed++; console.log((c ? 'PASS ' : 'FAIL ') + m); };
-const errors = [];
-const ready = (page) => page.waitForFunction(() => window.__film && window.__film.ready, null, { timeout: 60000 });
-const filmT = (page) => page.evaluate(() => window.__film.t);
 
 const banned = ['construction', 'real estate', 'China', 'manufacturing'];
 const local = new URL('./banned.local.txt', import.meta.url);
 if (fs.existsSync(local)) banned.push(...fs.readFileSync(local, 'utf8').split('\n').map((s) => s.trim()).filter(Boolean));
 
-const browser = await launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
-{
-  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  const page = await ctx.newPage();
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await ready(page);
+const SETTLE = 'html{scroll-behavior:auto!important} *,*::before,*::after{transition:none!important}';
+async function open(where, options = {}, from = browser) {
+  const context = await from.newContext({ viewport: { width: 1440, height: 900 }, ...options }), page = await context.newPage();
+  page.on('pageerror', (e) => errors.push(`${where}: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error' && !/404 \(Not Found\)/.test(m.text())) errors.push(`${where}: ${m.text()}`); if (/^map:/.test(m.text())) errors.push(`${where}: ${m.text()}`); });
+  await page.goto(BASE + where, { waitUntil: 'load' });
+  if (options.javaScriptEnabled !== false) await page.evaluate(() => document.fonts.ready.then(() => {}));
+  return page;
+}
+/** Scrolls the held page to a height, waits for the land it needs, and draws one frame there. */
+async function stand(page, y, seconds = 3) {
+  await page.evaluate((v) => scrollTo(0, v), y);
+  await page.waitForTimeout(360);       // the place name takes a moment to change
+  await page.waitForFunction(() => window.__map.ready(), null, { timeout: 60000 });
+  await page.evaluate((s) => window.__map.paint(s), seconds);
+}
+/** Runs a job for every item, a few at a time, each worker with a page of its own. */
+async function share(items, lanes, start, job) {
+  const left = [...items];
+  await Promise.all(Array.from({ length: Math.min(lanes, left.length) }, async () => { const page = await start(); while (left.length) await job(page, left.shift()); await page.context().close(); }));
+}
 
-  const t1 = await filmT(page);
-  await page.waitForTimeout(2500);
-  const t2 = await filmT(page);
-  ok(t2 - t1 > 1.5, `autoplay advances the film (${t1.toFixed(2)} -> ${t2.toFixed(2)})`);
-  ok(await page.evaluate(() => !document.querySelector('.player').hidden), 'player visible');
+/** Stops at evenly spaced heights on the page and compares the colour of every line of words with what is drawn behind it. */
+async function legible(label, options, count) {
+  const probe = await open('/?hold', options), high = await probe.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  await probe.context().close();
+  const poor = [], tried = { lines: 0 };
+  await share(Array.from({ length: count }, (_, i) => Math.round((high * i) / (count - 1))), 3, async () => { const p = await open('/?hold', options); await p.addStyleTag({ content: SETTLE }); return p; }, async (page, y) => {
+    await stand(page, y);
+    const lines = await page.evaluate(() => {
+      const out = [], menu = document.querySelector('[data-nav]').getBoundingClientRect().bottom + 34, walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const cut = parseFloat(document.querySelector('.svc-panel').style.maskImage.match(/([\d.]+)px/)?.[1] ?? NaN), top = document.querySelector('.svc-panel').getBoundingClientRect().top;
+      while (walk.nextNode()) {
+        const el = walk.currentNode.parentElement, s = getComputedStyle(el), text = walk.currentNode.data.trim();
+        if (!text || s.visibility === 'hidden' || el.closest('.nav, .readout, .sr-only, .skip, .footer-mark, noscript, script, style, .btn')) continue;
+        let seen = 1; for (let e = el; e; e = e.parentElement) seen *= +getComputedStyle(e).opacity;
+        if (seen < 0.9) continue;
+        const range = document.createRange(); range.selectNodeContents(walk.currentNode);
+        for (const r of range.getClientRects()) {
+          if (r.width < 4 || r.top < menu || r.bottom > innerHeight) continue;
+          // where night crosses the key, each copy is only seen on its own side
+          const twin = el.closest('.svc-twin'), key = el.closest('.svc-panel');
+          if (key && !Number.isNaN(cut) && (twin ? r.top < top + cut : r.bottom > top + cut)) continue;
+          out.push({ text: text.slice(0, 40), x: r.left, y: r.top, w: r.width, h: r.height, colour: s.color.match(/[\d.]+/g).slice(0, 3).map(Number), large: parseFloat(s.fontSize) >= 24 });
+        }
+      }
+      return out;
+    });
+    await page.evaluate(() => { document.querySelector('main').style.visibility = document.querySelector('.footer').style.visibility = document.querySelector('.place').style.visibility = 'hidden'; });
+    const shot = (await page.screenshot({ type: 'png' })).toString('base64');
+    await page.evaluate(() => { document.querySelector('main').style.visibility = document.querySelector('.footer').style.visibility = document.querySelector('.place').style.visibility = ''; });
+    const result = await page.evaluate(async ({ png, list }) => {
+      const img = new Image(); img.src = `data:image/png;base64,${png}`; await img.decode();
+      const c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true }), k = img.width / innerWidth; c.width = img.width; c.height = img.height; g.drawImage(img, 0, 0);
+      const lin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4), lum = (r, gg, b) => 0.2126 * lin(r) + 0.7152 * lin(gg) + 0.0722 * lin(b);
+      return list.map((t) => {
+        const d = g.getImageData(Math.max(0, t.x * k), t.y * k, Math.max(1, t.w * k), Math.max(1, t.h * k)).data, own = lum(...t.colour), all = [];
+        for (let i = 0; i < d.length; i += 16) { const l = lum(d[i], d[i + 1], d[i + 2]); all.push((Math.max(l, own) + 0.05) / (Math.min(l, own) + 0.05)); }
+        all.sort((a, b) => a - b);
+        return { ...t, low: all[Math.floor(all.length * 0.05)] };
+      });
+    }, { png: shot, list: lines });
+    tried.lines += result.length;
+    for (const t of result) if (t.low < (t.large ? 3 : 4.5)) poor.push(`${t.low.toFixed(1)} "${t.text}" at ${y}`);
+  });
+  ok(tried.lines > 60 && !poor.length, `${label}: ${tried.lines} lines of words, read at ${count} heights, all keep their contrast${poor.length ? `; not: ${poor.slice(0, 12).join('; ')}${poor.length > 12 ? ` and ${poor.length - 12} more` : ''}` : ''}`);
+}
 
-  await page.click('[data-play]');
-  const p1 = await filmT(page);
-  await page.waitForTimeout(800);
-  ok(Math.abs((await filmT(page)) - p1) < 0.05, 'pause holds the frame');
-  ok(await page.getAttribute('[data-play]', 'aria-label') === 'Play film', 'pause button relabels to Play film');
-  await page.click('[data-play]');
+const parts = {
+  // every landscape on the page is drawn, and the live loop runs through the opening to the coast
+  async map() {
+    const page = await open('/?hold');
+    await page.addStyleTag({ content: SETTLE });
+    const stops = await page.evaluate(() => window.__map.page.stops.map((s) => ({ id: s.plate.id, y: (s.top + s.end) / 2 - innerHeight / 2 }))), seen = [];
+    for (const { id, y } of stops) {
+      await stand(page, y);
+      seen.push([id, await page.evaluate(() => {
+        // how much the picture varies: a landscape that did not arrive is one flat colour
+        window.__map.paint(3);
+        const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 160; c.height = 100; g.drawImage(document.querySelector('#map canvas'), 0, 0, 160, 100);
+        const d = g.getImageData(0, 0, 160, 100).data; let a = 0, b = 0; const n = d.length / 4;
+        for (let i = 0; i < d.length; i += 4) { const v = (d[i] + d[i + 1] + d[i + 2]) / 3; a += v; b += v * v; }
+        return Math.sqrt(b / n - (a / n) ** 2);
+      })]);
+    }
+    ok(seen.length === 11 && seen.every(([, v]) => v > 1.2), `every landscape is drawn (${seen.map(([id, v]) => `${id} ${v.toFixed(0)}`).join(', ')})`);
+    await page.context().close();
+    const live = await open('/?map', { viewport: { width: 900, height: 560 } });
+    await live.waitForFunction(() => window.__map.state().drawn > 2, null, { timeout: 60000 });
+    ok(await live.evaluate(() => !!window.__map.state().opening && document.documentElement.classList.contains('has-map')), 'the page opens on the name');
+    await live.evaluate(() => scrollTo({ top: innerHeight * 1.2, behavior: 'instant' }));
+    ok(await live.waitForFunction(() => !window.__map.state().opening, null, { timeout: 60000 }).then(() => true, () => false), 'scrolling on ends the opening');
+    await live.context().close();
+  },
 
-  const box = await page.locator('[data-track]').boundingBox();
-  await page.mouse.click(box.x + box.width * 0.75, box.y + box.height / 2);
-  const s = await filmT(page);
-  ok(s > 10.5 && s < 12, `track click seeks (t=${s.toFixed(2)})`);
-  await page.focus('[data-track]');
-  await page.keyboard.press('Home');
-  ok((await filmT(page)) < 0.5, 'Home key seeks to the start');
+  // the words can be read wherever the reader stops: their colour is compared with what is drawn behind them
+  words: () => legible('wide', {}, 40),
+  phonewords: () => legible('phone', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }, 36),
 
-  await page.click('[data-sound]');
-  await page.waitForTimeout(1200);
-  ok(await page.getAttribute('[data-sound]', 'aria-pressed') === 'true', 'sound toggles on');
-  const a1 = await filmT(page);
-  await page.waitForTimeout(1000);
-  const a2 = await filmT(page);
-  ok(a2 - a1 > 0.7 && a2 - a1 < 1.4, `audio clock drives the film (${(a2 - a1).toFixed(2)}s per 1s)`);
-  await page.click('[data-sound]');
-  ok(await page.getAttribute('[data-sound]', 'aria-pressed') === 'false', 'sound toggles off');
-
-  // the page title stays up through the chapters and steps aside for the mark
-  const quiet = async (t) => {
-    await page.evaluate((x) => window.__film.seek(x), t);
+  // the page itself: menu, key, office hours, copy button, terms, fonts
+  async page() {
+    const page = await open('/?hold');
+    await page.addStyleTag({ content: SETTLE });
+    await page.evaluate(() => { const s = document.querySelectorAll('.svc-step')[0]; scrollTo(0, s.getBoundingClientRect().top + scrollY); });
+    await page.waitForTimeout(150);
+    await page.click('.svc-panel:not(.svc-twin) .svc:nth-child(3) button');
+    await page.waitForTimeout(900);
+    const key = await page.evaluate(() => ({ now: [...document.querySelectorAll('.svc-panel:not(.svc-twin) .svc')].map((l) => l.classList.contains('is-now')).indexOf(true), said: document.querySelector('.svc-panel [aria-current="true"]')?.innerText.trim() }));
+    ok(key.now === 2 && key.said === 'Programme Management', `the key brings a discipline up (${key.now + 1}, "${key.said}")`);
+    await page.evaluate(() => { const s = document.querySelectorAll('.svc-step')[4]; scrollTo(0, s.getBoundingClientRect().top + scrollY - innerHeight / 2); });
+    await page.waitForTimeout(100);
+    await stand(page, await page.evaluate(() => scrollY));
+    ok(await page.evaluate(() => getComputedStyle(document.querySelector('.svc-twin')).visibility === 'visible' && !!document.querySelector('.svc-panel').style.maskImage), 'night crosses the key in two tones');
+    const marks = [];
+    for (const id of ['practice', 'services', 'process', 'clients', 'contact']) { await page.evaluate((i) => document.getElementById(i).scrollIntoView({ block: 'start' }), id); await page.waitForTimeout(120); marks.push(await page.evaluate(() => document.querySelector('.nav-links [aria-current]')?.hash)); }
+    ok(marks.join() === '#practice,#services,#process,#clients,#contact', `the menu marks where the reader is (${marks.join(' ')})`);
+    const office = await page.textContent('[data-office]');
+    ok(/Open now|Closed/.test(office), `office status: "${office.trim()}"`);
+    await page.click('[data-copy]');
     await page.waitForTimeout(200);
-    return page.evaluate(() => document.querySelector('.hero-lockup').classList.contains('is-quiet'));
-  };
-  const q1 = await quiet(5), q2 = await quiet(13.2);
-  ok(!q1 && q2, `page title stays up for the chapters and yields to the mark (${q1}, ${q2})`);
+    const said = await page.textContent('.copy-status');
+    ok(/Copied|contact@skystone\.co/.test(said), `copy address answers "${said}"`);
+    const text = await page.evaluate(() => `${document.body.innerText} ${document.head.innerHTML}`);
+    const hits = banned.filter((w) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\b|$)`, 'i').test(text));
+    ok(!hits.length, `no retired or excluded terms on the page (${banned.length} checked${hits.length ? `: ${hits.join(', ')}` : ''})`);
+    const fonts = await page.evaluate(() => [...new Set([...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')))]);
+    ok(['Geist', 'Libre Caslon Display'].every((f) => fonts.includes(f)), `fonts loaded: ${fonts.join(', ')}`);
+    ok(await page.evaluate(() => JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent).legalName === 'Skystone Partners L.L.C-FZ'), 'structured data reads');
+    const heads = await page.evaluate(() => [...document.querySelectorAll('h1, h2, h3')].filter((h) => !h.closest('[aria-hidden]')).map((h) => +h.tagName[1]));
+    ok(heads.filter((h) => h === 1).length === 1 && heads.every((h, i) => !i || h - heads[i - 1] <= 1), 'one main heading, and no level skipped');
+    await page.context().close();
+    const wide = [];
+    for (const [width, height] of [[1024, 700], [1280, 640], [1920, 1080], [2560, 1080]]) { const p = await open('/?hold', { viewport: { width, height } }); wide.push([width, await p.evaluate(() => { const panel = document.querySelector('.svc-panel').getBoundingClientRect(), stage = document.querySelector('.svc-stage').getBoundingClientRect(); return [document.documentElement.scrollWidth - innerWidth, Math.round(panel.height), Math.round(stage.height - 64)]; })]); await p.context().close(); }
+    ok(wide.every(([, [over, need, room]]) => over <= 0 && need <= room), `nothing spills over at any width (${wide.map(([w, [o, n, r]]) => `${w}: ${o}, key ${n} of ${r}`).join('; ')})`);
+  },
 
-  const titles = [];
-  for (const t of [2.5, 4.5, 6.5, 8.5, 10.5]) {
-    await page.evaluate((x) => window.__film.seek(x), t);
-    await page.waitForTimeout(120);
-    titles.push(await page.evaluate(() => [...document.querySelectorAll('.ft-chapter')]
-      .filter((e) => e.style.display !== 'none').map((e) => e.innerText.replace(/\s+/g, ' ').trim()).join('|')));
-  }
-  ok(titles.every((x) => x) && /Investment Advisory/.test(titles[0]) && /Strategic Insights/.test(titles[4]), `chapter titles: ${titles.join(' / ')}`);
+  // phones: the menu, the one-column flow, nothing wider than the screen
+  async phone() {
+    const page = await open('/?hold', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    await page.tap('.nav-menu');
+    await page.waitForTimeout(400);
+    ok(await page.getAttribute('.nav-menu', 'aria-expanded') === 'true', 'the menu opens');
+    await page.tap('.nav-links a[href="#process"]');
+    await page.waitForTimeout(900);
+    ok(await page.getAttribute('.nav-menu', 'aria-expanded') === 'false' && await page.evaluate(() => scrollY > 1000), 'the menu closes and goes there');
+    await page.context().close();
+    for (const width of [320, 360, 390, 820]) {
+      const p = await open('/?hold', { viewport: { width, height: 800 }, isMobile: true, hasTouch: true });
+      const over = await p.evaluate(() => [...document.querySelectorAll('main *, footer *, .nav *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1) && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.footer-mark, .sr-only'); }).map((e) => e.className || e.tagName));
+      ok(!over.length, `nothing is wider than a ${width}px screen${over.length ? `: ${[...new Set(over)].join(', ')}` : ''}`);
+      await p.context().close();
+    }
+  },
 
-  await page.evaluate(() => document.querySelector('#services').scrollIntoView());
-  await page.waitForTimeout(600);
-  await page.click('.svc-still[data-seek="9.5"]');
-  await page.waitForTimeout(1500);
-  const j = await page.evaluate(() => ({ t: window.__film.t, y: scrollY }));
-  ok(j.t >= 9.5 && j.t < 11.5 && j.y < 5, `"Watch in the film" jumps to its chapter and scrolls up (t=${j.t.toFixed(2)}, y=${j.y})`);
+  // reduced motion, no WebGL, no JavaScript
+  async still() {
+    const calm = await open('/?map', { viewport: { width: 900, height: 560 }, reducedMotion: 'reduce' });
+    await calm.waitForFunction(() => window.__map.state().drawn > 0, null, { timeout: 60000 });
+    await calm.waitForTimeout(2500);
+    const one = await calm.evaluate(() => window.__map.state()); await calm.waitForTimeout(1200); const two = await calm.evaluate(() => window.__map.state());
+    ok(!one.opening && one.drawn === two.drawn, `with reduced motion the map holds still (${one.drawn} frames, then ${two.drawn - one.drawn} more)`);
+    await calm.context().close();
+    const plain = await launch({ args: ['--disable-webgl', '--disable-webgl2', '--disable-3d-apis'] }), page = await open('/', {}, plain);
+    await page.waitForFunction(() => document.documentElement.classList.contains('has-stills'), null, { timeout: 20000 });
+    await page.evaluate(() => scrollTo({ top: document.querySelector('#clients').offsetTop + innerHeight * 0.4, behavior: 'instant' }));
+    await page.waitForTimeout(900);
+    const shown = await page.evaluate(() => [...document.querySelectorAll('.still')].filter((d) => +d.style.opacity === 1).map((d) => [d.dataset.still, d.firstChild.complete && d.firstChild.naturalWidth > 0]));
+    ok(shown.length === 1 && shown[0][0] === 'print' && shown[0][1], `without WebGL a picture takes its place (${shown.join('; ')})`);
+    await plain.close();
+    const bare = await open('/', { javaScriptEnabled: false }), words = await bare.innerText('body');
+    ok(['from the first question to delivery', 'Hold-period analysis', 'Research, position papers', 'Hands-on support', 'contact@skystone.co', 'not a regulated financial advisor'].every((w) => words.includes(w)), 'without JavaScript every section can be read');
+    await bare.context().close();
+  },
 
-  await page.evaluate(() => window.scrollTo(0, document.querySelector('#practice').offsetTop + 400));
-  await page.waitForTimeout(500);
-  const c1 = await filmT(page);
-  await page.waitForTimeout(800);
-  ok(Math.abs((await filmT(page)) - c1) < 0.05, 'film stops rendering once the practice section covers it');
+  // the small pages, and that everything the site points at is there
+  async pages() {
+    const page = await open('/?hold'), wanted = new Set();
+    const collect = async () => (await page.evaluate(() => [...document.querySelectorAll('[href], [src]')].map((e) => e.getAttribute('href') || e.getAttribute('src')))).filter((u) => u.startsWith('/')).forEach((u) => wanted.add(u));
+    await collect();
+    const legal = await page.goto(`${BASE}/privacy/`), title = await page.textContent('h1');
+    ok(legal.status() === 200 && /Privacy/.test(title), `privacy page (${legal.status()}, "${title.trim()}")`);
+    await collect();
+    const none = await page.goto(`${BASE}/no-such-page`);
+    ok(none.status() === 404 && /isn’t here/.test(await page.textContent('h1')), `unknown addresses are a 404 (${none.status()})`);
+    await collect();
+    const missing = [];
+    for (const u of [...wanted, '/map/og.jpg', '/robots.txt', '/sitemap.xml']) { const r = await page.request.get(BASE + u); if (!r.ok()) missing.push(`${u} ${r.status()}`); }
+    ok(!missing.length, `all ${wanted.size + 3} files the pages point at are there${missing.length ? `; not: ${missing.join(', ')}` : ''}`);
+    await page.context().close();
+  },
+};
 
-  const office = await page.textContent('[data-office]');
-  ok(/Open now|Closed/.test(office), `office status: "${office.trim()}"`);
-  await page.evaluate(() => document.querySelector('#contact').scrollIntoView());
-  await page.click('[data-copy]');
-  await page.waitForTimeout(200);
-  const cs = await page.textContent('.copy-status');
-  ok(/Copied|contact@skystone\.co/.test(cs), `copy address feedback "${cs}"`);
-
-  const text = await page.evaluate(() => document.body.innerText + ' ' + document.head.innerHTML);
-  const hits = banned.filter((w) => new RegExp(`\\b${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\b|$)`, 'i').test(text));
-  ok(hits.length === 0, `no retired or excluded terms on the page (${banned.length} checked${hits.length ? ': ' + hits.join(', ') : ''})`);
-  const fonts = await page.evaluate(() => [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family.replace(/"/g, '')));
-  ok(fonts.includes('Geist') && fonts.includes('Geist Mono'), `fonts loaded: ${[...new Set(fonts)].join(', ')}`);
-  await ctx.close();
-}
-{
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-  const page = await ctx.newPage();
-  page.on('pageerror', (e) => errors.push('mobile: ' + e.message));
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await ready(page);
-  await page.tap('.nav-menu');
-  await page.waitForTimeout(400);
-  ok(await page.getAttribute('.nav-menu', 'aria-expanded') === 'true', 'mobile menu opens');
-  await page.tap('.nav-links a[href="#process"]');
-  await page.waitForTimeout(900);
-  ok(await page.getAttribute('.nav-menu', 'aria-expanded') === 'false', 'mobile menu closes after navigating');
-  await ctx.close();
-}
-{
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
-  const page = await ctx.newPage();
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await ready(page);
-  const r1 = await filmT(page);
-  await page.waitForTimeout(1200);
-  ok(r1 === (await filmT(page)) && r1 > 13 && r1 < 14.3, `reduced motion holds the end-card still (t=${r1})`);
-  ok(await page.getAttribute('[data-play]', 'aria-label') === 'Play film', 'reduced motion offers Play');
-  const res = await page.goto(BASE + '/privacy/', { waitUntil: 'networkidle' });
-  const h1 = await page.textContent('h1');
-  ok(res.status() === 200 && /Privacy/.test(h1), `privacy page (${res.status()}, "${h1.trim()}")`);
-  const missing = await page.goto(BASE + '/no-such-page', { waitUntil: 'networkidle' });
-  ok(missing.status() === 404, `unknown paths are a 404 (${missing.status()})`);
-  await ctx.close();
-}
+for (const name of named.length ? named : Object.keys(parts)) await parts[name]();
 await browser.close();
-{
-  const b = await launch({ args: ['--disable-webgl', '--disable-webgl2'] });
-  const page = await b.newPage({ viewport: { width: 1280, height: 800 } });
-  await page.goto(BASE + '/', { waitUntil: 'networkidle' });
-  await page.waitForTimeout(1500);
-  const fb = await page.evaluate(() => ({ fallback: document.getElementById('film').classList.contains('is-fallback'), hidden: document.querySelector('.player').hidden }));
-  ok(fb.fallback && fb.hidden, 'no WebGL: poster fallback, player hidden');
-  await b.close();
-}
 await server.close();
-console.log(errors.length ? 'page errors:\n' + errors.join('\n') : 'no page errors');
+console.log(errors.length ? `page errors:\n${[...new Set(errors)].join('\n')}` : 'no page errors');
 if (failed || errors.length) process.exit(1);

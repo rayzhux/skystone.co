@@ -1,5 +1,4 @@
-// Shared plumbing for the tools: a static server for public/ and a headless Chromium with the real GPU on,
-// so WebGL renders exactly as it does in a browser.
+// Shared plumbing for the tools: a static server for public/ and a headless Chromium.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +11,7 @@ export const PUBLIC = path.join(ROOT, 'public');
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png',
   '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.json': 'application/json',
-  '.xml': 'application/xml', '.txt': 'text/plain',
+  '.xml': 'application/xml', '.txt': 'text/plain', '.bin': 'application/octet-stream',
 };
 
 /** Serve public/ the way the Worker does (index.html for directories, 404.html for misses), without caching. */
@@ -53,22 +52,46 @@ export function playwright() {
   process.exit(1);
 }
 
+/** Chromium with the real GPU on, so WebGL renders exactly as it does in a browser. On a machine without one, set
+    SOFTWARE_GL=1: the pictures are the same, only slow. CHROMIUM_PATH points at a particular build. */
 export function launch({ args = [] } = {}) {
-  const gpu = process.platform === 'darwin'
-    ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
-    : ['--enable-gpu', '--ignore-gpu-blocklist'];
-  // CHROMIUM_PATH points at a specific Chromium build when Playwright's default one is not installed
+  const gpu = process.env.SOFTWARE_GL ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']
+    : process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist']
+      : ['--enable-gpu', '--ignore-gpu-blocklist'];
   return playwright().chromium.launch({ headless: true, args: [...gpu, ...args], executablePath: process.env.CHROMIUM_PATH || undefined });
 }
 
-/** Open the film in export mode (page chrome hidden, fixed pixel size) and wait until it is ready. */
-export async function openFilm(browser, url, { w, h, scale = 1, particles = 1024, clean = false }) {
-  const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: scale });
-  const page = await context.newPage();
+/** Opens a page with nothing on it but a canvas and the map's engine, for drawing plates of the atlas by themselves. */
+export async function studio(browser, url) {
+  const page = await browser.newPage();
   page.on('pageerror', (e) => console.error('pageerror:', e.message));
-  const q = `export&w=${Math.round(w * scale)}&h=${Math.round(h * scale)}&n=${particles}${clean ? '&clean' : ''}`;
-  await page.goto(`${url}/?${q}`, { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => window.__film && window.__film.ready, null, { timeout: 60000 });
-  await page.evaluate(() => document.fonts.ready);
-  return { page, context };
+  await page.goto(`${url}/robots.txt`);
+  await page.evaluate(async () => {
+    const [{ open }, { Engraver }, atlas, { smooth, mixView }, { readStars }] = await Promise.all(['gl', 'engraver', 'atlas', 'camera', 'sky'].map((m) => import(`/map/${m}.js`)));
+    /** An engine with its own canvas. A coarser land gives calmer lines, which is what a very small picture needs. */
+    const engine = (size) => {
+      const canvas = document.createElement('canvas'), e = new Engraver(open(canvas), { size, mesh: size / 2 }), asked = {}, waiting = {};
+      const worker = new Worker('/map/land.js', { type: 'module' });
+      worker.onmessage = ({ data }) => { if (data.error) throw new Error(`${data.name}: ${data.error}`); e.addLand(data.name, data); waiting[data.name](); };
+      const land = (name) => (asked[name] ||= new Promise((done) => { waiting[name] = done; worker.postMessage({ name, file: new URL(`/map/land/${name}.bin`, location.href).href, size, raise: name === 'name' }); }));
+      return { canvas, e, land };
+    };
+    const engines = {};
+    const plates = Object.fromEntries([...atlas.PLATES, atlas.OPENING].map((p) => [p.id, p]));
+    /** Draws one plate and returns it as a picture. `over` changes its view, look, place on the page (0 to 1), or how its landscape is made. */
+    window.draw = async ({ plate: id, w, h, dpr = 1, size = 1024, type = 'image/webp', quality = 0.8, over = {} }) => {
+      const { canvas, e, land } = (engines[size] ||= engine(size));
+      const plate = plates[id], tall = w < h * 0.8 ? w / h : 0, at = atlas.during(plate, over.at ?? 0.35, tall);
+      let field = (tall && plate.tallField) || plate.field;
+      if (over.recipe) { field = `${field} ${JSON.stringify(over.recipe)}`; e.define(field, { ...atlas.FIELDS[plate.field], ...over.recipe }); }
+      const recipe = e.recipes[field] || atlas.FIELDS[field];
+      e.define(field, recipe);
+      if (recipe.land) await land(recipe.land); else await land('name');     // any land will do: the engine needs a height file to work on
+      if (plate.look.stars && !e.heavens) e.addStars(await readStars(new URL('/map/land/stars.bin', location.href)), 5044);
+      canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+      e.draw({ a: field, b: field, t: 0, view: { ...at.view, ...over.view }, look: { ...at.look, ...over.look }, time: 3, dpr, sidereal: over.sidereal ?? 5.2, flow: 0, glint: 0.9, quiet: over.quiet });
+      return canvas.toDataURL(type, quality).split(',')[1];
+    };
+  });
+  return { page, draw: async (job) => Buffer.from(await page.evaluate((j) => window.draw(j), job), 'base64') };
 }

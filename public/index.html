@@ -40,6 +40,7 @@
   <link rel="modulepreload" href="/map/page.js" />
   <link rel="modulepreload" href="/map/stills.js" />
   <link rel="preload" href="/map/land/name.bin" as="fetch" crossorigin />
+  <link rel="preload" href="/map/land/coast.bin" as="fetch" crossorigin />
   <script>document.documentElement.classList.add('js');</script>
 
   <script type="application/ld+json">
@@ -74,8 +75,9 @@
 <a class="skip" href="#practice">Skip to content</a>
 
 <!-- =============== THE MAP: drawn behind the whole page =============== -->
-<div class="map" id="map" aria-hidden="true">
+<div class="map" id="map" data-opening aria-hidden="true">
   <canvas></canvas>
+  <noscript><img src="/map/stills/coast.webp" alt="" /></noscript>
   <span class="readout" data-readout></span>
 </div>
 
@@ -133,7 +135,7 @@
   <div class="svc-stage">
     <div class="wrap">
       <div class="svc-panel" data-quiet="190" data-edge="l">
-        <div class="svc-head">
+        <div class="svc-head" data-quiet-flow="110">
           <p class="kicker">Services</p>
           <h2 id="services-title" class="svc-title">Five disciplines. <em>One standard.</em></h2>
         </div>
@@ -267,7 +269,7 @@
   </div>
 </footer>
 
-<p class="place on-paper" data-place data-quiet="30" aria-hidden="true"></p>
+<p class="place on-paper" data-place aria-hidden="true"></p>
 
 <script type="module" src="/site.js"></script>
 <script type="module" src="/map/main.js"></script>

@@ -5,19 +5,18 @@ export function open(canvas) {
   if (!gl) return null;
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return null;
   gl.getExtension('OES_texture_float_linear');
-  gl.getExtension('KHR_parallel_shader_compile');
   return gl;
 }
 
 /** Starts compiling at once; the result is only looked at on first use, so the page never waits on a compiler. */
 export function program(gl, name, vs, fs) {
-  const p = gl.createProgram();
+  const p = gl.createProgram(), parallel = gl.getExtension('KHR_parallel_shader_compile');
   const add = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); return s; };
   const v = add(gl.VERTEX_SHADER, vs), f = add(gl.FRAGMENT_SHADER, fs);
   gl.linkProgram(p);
   let at = null;
   return {
-    done: () => gl.getProgramParameter(p, 0x91B1 /* COMPLETION_STATUS_KHR */) !== false,
+    done: () => !parallel || gl.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR) !== false,
     use() {
       if (!at) {
         if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`${name}: ${gl.getShaderInfoLog(v) || ''}${gl.getShaderInfoLog(f) || ''}${gl.getProgramInfoLog(p) || ''}`);

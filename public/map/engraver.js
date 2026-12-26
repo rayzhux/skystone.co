@@ -30,6 +30,9 @@ export class Engraver {
     };
     this.mixed = sheet(gl, size, gl.MIRRORED_REPEAT);
     this.empty = gl.createVertexArray();
+    // what a landscape that needs no land is drawn over
+    const flat = () => texture(gl, { size: 1, internal: gl.RG32F, format: gl.RG, type: gl.FLOAT, data: new Float32Array(2), filter: gl.NEAREST });
+    this.flat = { heights: flat(), soft: flat() };
     this.mesh = this.grid(mesh);
     this.section = this.ribbons([Array.from({ length: 1201 }, (_, i) => [0, (i - 600) / 200, 1, 0.3])]);
   }
@@ -51,6 +54,9 @@ export class Engraver {
     return { vao, count: index.length };
   }
 
+  /** Whether the graphics driver has finished with the shaders; until then drawing would hold the page up. */
+  get compiled() { return (this.linked ||= Object.values(this.programs).every((p) => p.done())); }
+
   // -------------------------------------------------------------- what it knows
   addLand(name, { layers: [height, shore], lines, size = this.size }) {
     const gl = this.gl, both = new Float32Array(size * size * 2);
@@ -66,7 +72,7 @@ export class Engraver {
   /** The pair of pictures for a landscape, made the first time it is asked for. */
   field(name) {
     if (this.fields[name]) return this.fields[name];
-    const gl = this.gl, r = this.recipes[name], land = this.lands[r.land] || Object.values(this.lands)[0], out = sheet(gl, this.size, gl.MIRRORED_REPEAT), p = this.programs.field;
+    const gl = this.gl, r = this.recipes[name], land = this.lands[r.land] || this.flat, out = sheet(gl, this.size, gl.MIRRORED_REPEAT), p = this.programs.field;
     gl.bindFramebuffer(gl.FRAMEBUFFER, out.fbo); gl.viewport(0, 0, this.size, this.size); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND);
     p.use(); bind(gl, [land.heights, land.soft]);
     p.set({ uLand: 0, uSoft: 1, uKind: S.KIND[r.kind], uSize: this.size, uUp: r.up || 0, uEvery: r.every || 1, uShore: r.shore || 0, uMargin: r.margin || 0, uRule: r.rule || NONE, uSea: r.sea || NONE, uAt: at(r) });

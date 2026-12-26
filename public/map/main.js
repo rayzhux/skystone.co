@@ -11,7 +11,7 @@ import { Engraver } from './engraver.js';
 import { FIELDS, OPENING, PLATES, during, mixLook } from './atlas.js';
 import { camera, clamp, mix, mixView, project, ray, smooth } from './camera.js';
 import { readStars, sidereal } from './sky.js';
-import { at, flowing, measure, page, sheets, tones } from './page.js';
+import { at, measure, page, push, sheets, tones, words } from './page.js';
 import { stills } from './stills.js';
 
 const root = document.documentElement, params = new URLSearchParams(location.search);
@@ -30,19 +30,37 @@ function start(gl) {
 
   // ---- the land, fetched and unpacked in a worker: what the reader sees first comes first
   const heights = {}, asked = {}, waiting = {};
+  let short = true;                // whether the last frame had to do without something
   const worker = new Worker(new URL('land.js', here), { type: 'module' });
   worker.onmessage = ({ data }) => {
     if (data.error) { console.warn('map:', data.name, data.error); return; }
-    e.addLand(data.name, data); heights[data.name] = data; waiting[data.name]?.(); wake();
+    e.addLand(data.name, data); heights[data.name] = data; waiting[data.name]?.(); if (short) wake();
   };
   worker.onerror = () => stop();
-  const land = (name) => (asked[name] ||= new Promise((done) => { waiting[name] = done; worker.postMessage({ name, url: file(name).href, size: e.size, raise: name === 'name' }); }));
+  const land = (name) => (asked[name] ||= fetch(file(name)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then(
+    (bytes) => new Promise((done) => { waiting[name] = done; worker.postMessage({ name, file: bytes, size: e.size, raise: name === 'name' }, [bytes]); }),
+    (error) => console.warn('map:', name, error.message),
+  ));
   const need = (plate) => {
     const l = FIELDS[plate.field].land;
     if (l) land(l);
     if (plate.look.stars) asked.stars ||= readStars(file('stars')).then((s) => { e.addStars(s, small ? 2600 : 5044); wake(); }).catch(() => {});
   };
-  const ready = (p) => e.has(p.field);
+  const ready = (p) => e.has(p.field), field = (p) => (page.tall && p.tallField) || p.field;
+
+  /** Gets the landscapes further down the page ready, one at a time, whenever nothing is moving. */
+  const idle = window.requestIdleCallback || ((f) => setTimeout(f, 200));
+  function ahead() {
+    const next = page.stops.map((s) => s.plate).find((p) => !e.fields[field(p)]);
+    if (!next || asleep) return;
+    need(next);
+    const l = FIELDS[next.field].land;
+    (l ? land(l) : Promise.resolve()).then(() => idle(() => {
+      if (asleep) return;
+      if (performance.now() - moved < 250 || document.hidden) { setTimeout(ahead, 400); return; }
+      if (ready(next)) { e.field(field(next)); ahead(); }
+    }));
+  }
 
   // ---- the size of the drawing: never coarser than the screen's own points, finer where the machine can keep up
   let dpr = Math.min(devicePixelRatio || 1, 2), slow = 0, frames = 0;
@@ -57,21 +75,11 @@ function start(gl) {
   }
 
   // ---- the opening: the name lies in the water, then re-forms as the coast
-  let opening = still || scrollY > innerHeight * 0.5 || params.has('settled') ? null : { t: 0, T: 0 };
-
-  // ---- words
-  const quiet = [...document.querySelectorAll('[data-quiet], [data-quiet-flow]')].map((el) => ({ el, soft: +(el.dataset.quiet || el.dataset.quietFlow), edge: el.dataset.edge || '', island: 'island' in el.dataset ? 1 : 0, seen: false }));
-  const watch = new IntersectionObserver((list) => { for (const x of list) { const q = quiet.find((v) => v.el === x.target); if (q) q.seen = x.isIntersecting; } }, { rootMargin: '30% 0px' });
-  quiet.forEach((q) => watch.observe(q.el));
-  const inUse = ({ el }) => (flowing.matches ? !el.matches('.svc-panel') : !el.dataset.quietFlow) && (el.dataset.place === undefined || el.matches('.is-in:not(.is-cut)'));
-  const boxes = () => quiet.filter((q) => q.seen && inUse(q)).map(({ el, soft, edge, island }) => {
-    const r = el.getBoundingClientRect(), k = page.vw < 760 ? 0.55 : 1;
-    return [edge.includes('l') ? -400 : r.left - 8, r.top - 6, edge.includes('r') ? page.vw + 400 : r.right + 8, r.bottom + 6, soft * k, island];
-  }).filter((r) => r[3] > -r[4] && r[1] < page.vh + r[4] && r[2] > r[0] + 16);
+  let opening = !('opening' in box.dataset) || still || scrollY > innerHeight * 0.5 || params.has('settled') ? null : { t: 0, T: 0 };
 
   // ---- the line under the pointer
   const pointer = { x: -1, y: -1, on: false, lean: 0, lit: 0, at: 0 }, tag = box.querySelector('[data-readout]');
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches && !still) {
+  if (tag && matchMedia('(hover: hover) and (pointer: fine)').matches && !still) {
     addEventListener('pointermove', (ev) => { pointer.x = ev.clientX; pointer.y = ev.clientY; pointer.on = !ev.target.closest?.('a, button, [data-quiet]'); wake(); }, { passive: true });
     document.addEventListener('pointerleave', () => { pointer.on = false; wake(); });
   }
@@ -96,11 +104,7 @@ function start(gl) {
   // ---- one frame
   let place = scrollY + innerHeight / 2, last = 0, time = 0, turned = sidereal(), clock = 0, drawn = 0;
   const line = document.querySelector('[data-gold]'), held = new Map();
-  /** Where a landscape has a bright sky, the words push its horizon up ahead of them, so they are always over the land. */
-  function pinned(d, stop) {
-    const { vh } = page, push = stop.words && stop.plate.pin ? Math.max(0, stop.plate.pin - stop.words.getBoundingClientRect().top / vh) : 0;
-    return push ? { view: { ...d.view, sy: d.view.sy + push * 2 }, look: d.look, push } : d;
-  }
+  const pinned = (d, stop) => { const up = push(stop); return up ? { view: { ...d.view, sy: d.view.sy + up * 2 }, look: d.look, up } : d; };
   /** One landscape, or one part-way to the next, for a stretch of the page that shares a tone. */
   function scene(run) {
     const { stops, tall, vh, vw } = page, k = at(place, run), A = stops[k.a].plate, B = stops[k.b].plate;
@@ -109,6 +113,7 @@ function start(gl) {
     let s = { A, B, t, view: mixView(a.view, b.view, t), look: mixLook(a.look, b.look, t), plate: t < 0.5 ? A : B };
     // hold the last landscape until the next one has arrived
     if (!ready(A) || !ready(B)) {
+      short = true;
       const one = ready(A) ? A : ready(B) ? B : held.get(run.from);
       if (!one || !ready(one)) return null;
       s = { A: one, B: one, t: 0, ...pinned(during(one, 0, tall), stops[one === A ? k.a : k.b]), plate: one };
@@ -121,7 +126,7 @@ function start(gl) {
       if (now) s.view.sy = mix(s.view.sy, want - now[1], much);
     }
     // while an edge crosses the screen the landscapes on both sides of it follow at a quarter of its pace
-    s.view.sy += 0.5 * ((s.t || a.push ? 0 : 1 - run.end / vh) - run.top / vh);
+    s.view.sy += 0.5 * ((s.t || a.up ? 0 : 1 - run.end / vh) - run.top / vh);
     return s;
   }
   function draw(now) {
@@ -130,12 +135,13 @@ function start(gl) {
     const target = scrollY + vh / 2;
     place = still ? target : mix(target, place, Math.exp(-dt * 9));
     if (Math.abs(target - place) < 0.3) place = target;
+    short = false;
     const on = sheets(), scenes = on.shown.map(scene);
     let reveal;
     if (opening) {
       const coast = page.stops[0].plate, from = during(OPENING, 0, tall);
       need(OPENING); need(coast);
-      if (!ready(OPENING)) return;
+      if (!ready(OPENING) || !e.compiled) { short = true; return; }
       opening.t += dt;
       const s = scenes[0], left = !on.shown.some((r) => r.from === 0) || (s && (s.A !== coast || s.B !== coast));
       if (opening.t > 1.9 && ready(coast)) opening.T = Math.min(1, opening.T + dt / (left ? 0.5 : 3));
@@ -143,22 +149,23 @@ function start(gl) {
         const t = smooth(opening.T), to = s || during(coast, 0, tall), out = clamp(opening.t / 1.5);
         scenes[0] = { A: OPENING, B: coast, t, view: mixView(from.view, to.view, t), look: mixLook(from.look, to.look, t), plate: coast };
         reveal = [out * out * 90, -6 + out * 60];
-      } else { opening = null; land('massif'); }
+      } else opening = null;
     }
-    if (scenes.some((s) => !s)) return;
-    tones(on, scenes.map((s) => (s.plate.dark ? s.look.top : s.look.paper)));
+    if (!e.compiled || scenes.some((s) => !s)) { short = true; return; }
+    const quiet = words();
+    tones(on, scenes.map((s) => (s.plate.dark ? s.look.top : s.look.paper)), quiet);
     // the light leans a little towards the pointer, and drifts when nothing else moves
     pointer.lean = mix(still || pointer.x < 0 ? 0 : (pointer.x / vw - 0.5) * 26, pointer.lean, Math.exp(-dt * 2.4));
     if (now - clock > 20000) { clock = now; turned = sidereal(); }
-    const words = boxes(), over = pointer.on && !opening ? on.shown.findIndex((r) => pointer.y >= r.top && pointer.y < r.end) : -1, hit = over < 0 || scenes[over].t ? null : touch(scenes[over].view, scenes[over].plate);
+    const over = pointer.on && !opening ? on.shown.findIndex((r) => pointer.y >= r.top && pointer.y < r.end) : -1, hit = over < 0 || scenes[over].t ? null : touch(scenes[over].view, scenes[over].plate);
     pointer.lit = mix(hit ? 1 : 0, pointer.lit, Math.exp(-dt * 7));
     if (hit) { pointer.at = hit.at; pointer.run = over; if (tag.textContent !== hit.text) tag.textContent = hit.text; tag.style.transform = `translate(${Math.min(pointer.x + 16, vw - 150)}px, ${pointer.y - 34}px)`; }
-    tag.style.opacity = hit ? 1 : 0;
+    if (tag) tag.style.opacity = hit ? 1 : 0;
     let frame;
     scenes.forEach((s, i) => {
       const { top, end } = on.shown[i], light = [s.look.light[0] + pointer.lean + 5 * Math.sin(time * 0.16), s.look.light[1]];
       frame = {
-        a: s.A.field, b: s.B.field, t: s.t, view: s.view, look: { ...s.look, light }, time, dpr, sidereal: turned, quiet: words, reveal, clip: scenes.length > 1 ? [top, end] : null,
+        a: field(s.A), b: field(s.B), t: s.t, view: s.view, look: { ...s.look, light }, time, dpr, sidereal: turned, quiet, reveal, clip: scenes.length > 1 ? [top, end] : null,
         flow: ((time * 0.16) % 5) * s.look.tide, glint: 0.6 + pointer.lean * 0.03 + Math.sin(time * 0.3) * 0.25,
         touch: pointer.lit > 0.01 && pointer.run === i ? [pointer.at, pointer.lit] : null,
       };
@@ -166,6 +173,7 @@ function start(gl) {
     });
     for (const edge of on.edges) e.edge(frame, edge);
     if (!drawn++) { root.classList.add('has-map'); box.classList.add('is-live'); }
+    if (!opening && !ahead.begun && !navigator.connection?.saveData && !params.has('hold')) { ahead.begun = true; ahead(); }
   }
 
   // ---- drawing only when there is something to see
@@ -181,11 +189,11 @@ function start(gl) {
     if (asleep) return;
     before = now;
     try { draw(now); } catch (error) { console.warn('map:', error.message); stop(); return; }
-    if (still ? scrollY + page.vh / 2 === place && now - moved > 200 : !awake(now)) { before = 0; return; }
+    if (still ? scrollY + page.vh / 2 === place && e.compiled && now - moved > 200 : !awake(now)) { before = 0; return; }
     queued = requestAnimationFrame(loop);
   }
   function wake() { moved = performance.now(); if (!queued && !asleep) queued = requestAnimationFrame(loop); }
-  function stop() { if (stop.done) return; stop.done = asleep = true; worker.terminate(); tag.style.opacity = 0; stills(box); }
+  function stop() { if (stop.done) return; stop.done = asleep = true; worker.terminate(); if (tag) tag.style.opacity = 0; stills(box); }
   addEventListener('scroll', wake, { passive: true });
   new ResizeObserver(() => { measure(box); fit(); wake(); }).observe(box);
   new ResizeObserver(() => { measure(box); wake(); }).observe(document.body);
@@ -198,7 +206,7 @@ function start(gl) {
   asleep = params.has('hold');    // for the tools: ?hold draws nothing until it is told to, and then exactly one frame
   window.__map = {
     engraver: e, plates, page, state: () => ({ dpr, slow, opening: opening && { ...opening }, place, drawn, stopped: !!stop.done }),
-    ready: () => sheets().shown.every((run) => { const k = at(scrollY + page.vh / 2, run); return [k.a, k.b].every((i) => { const p = page.stops[i].plate; need(p); return ready(p) && (!p.look.stars || e.heavens); }); }),
+    ready: () => e.compiled && sheets().shown.every((run) => { const k = at(scrollY + page.vh / 2, run); return [k.a, k.b].every((i) => { const p = page.stops[i].plate; need(p); return ready(p) && (!p.look.stars || e.heavens); }); }),
     paint: (seconds, begin) => { if (begin) opening = { ...begin }; else if (params.has('hold')) opening = null; measure(box); fit(); place = scrollY + page.vh / 2; time = seconds ?? time; last = moved = performance.now(); draw(last); },
   };
   wake();

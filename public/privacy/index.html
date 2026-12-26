@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <title>Privacy Policy — Skystone Partners</title>
   <meta name="description" content="Skystone Partners privacy policy — how we handle visitor data on skystone.co." />
-  <meta name="theme-color" content="#0B0C10" />
+  <meta name="theme-color" content="#f2f7f7" />
   <meta name="robots" content="noindex" />
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -13,24 +13,27 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Libre+Caslon+Display&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
+  <script>document.documentElement.classList.add('js');</script>
 </head>
-<body>
+<body class="small-page on-paper">
+<div class="map" id="map" aria-hidden="true"><canvas></canvas></div>
 
-<header class="privacy-top">
-  <a href="/" class="wordmark" aria-label="Skystone Partners, home">
-    <span class="wordmark-name">Skystone</span><span class="wordmark-sun" aria-hidden="true"></span>
-  </a>
-  <a class="privacy-back" href="/">← Back to skystone.co</a>
+<header class="plain-top" data-quiet="40" data-edge="lr">
+  <a href="/" class="wordmark" aria-label="Skystone Partners, home">Skystone<span class="wordmark-dot" aria-hidden="true"></span></a>
+  <a class="plain-back" href="/">← Back to skystone.co</a>
 </header>
 
-<main class="privacy">
-  <p class="kicker kicker-dark">Legal</p>
-  <h1 class="display">Privacy <em>policy</em></h1>
-  <p class="privacy-updated">Last updated: April 2026</p>
+<main class="plain" data-plate="calm">
+  <div class="plain-head" data-quiet="90">
+    <p class="kicker">Legal</p>
+    <h1 class="display">Privacy <em>policy</em></h1>
+    <p class="plain-note">Last updated: April 2026</p>
+  </div>
+  <div class="gold-line" data-gold aria-hidden="true"></div>
 
-  <div class="privacy-body">
+  <div class="legal" data-quiet="90">
     <section>
       <h2>Who we are</h2>
       <p>Skystone Partners ("Skystone," "we," "us") operates the website <strong>skystone.co</strong> from Dubai, United Arab Emirates.</p>
@@ -64,10 +67,11 @@
   </div>
 </main>
 
-<footer class="privacy-footer">
+<footer class="plain-foot" data-quiet="40">
   <a href="/">← Back to skystone.co</a>
   <span>© 2024–2026 Skystone Partners</span>
 </footer>
 
+<script type="module" src="/map/main.js"></script>
 </body>
 </html>

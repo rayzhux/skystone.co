@@ -9,11 +9,11 @@ import { clamp, mix } from './camera.js';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const plates = Object.fromEntries(PLATES.map((p) => [p.id, p]));
 export const flowing = matchMedia('(max-width: 899px)');
-export const page = { vw: innerWidth, vh: innerHeight, tall: false, stops: [], runs: [] };
+export const page = { vw: innerWidth, vh: innerHeight, tall: 0, stops: [], runs: [] };
 
 /** Reads the page: the stretches in order, and the runs of them that share a tone. */
 export function measure(box) {
-  page.vw = box.clientWidth; page.vh = box.clientHeight; page.tall = page.vw < page.vh * 0.8;
+  page.vw = box.clientWidth; page.vh = box.clientHeight; page.tall = page.vw < page.vh * 0.8 ? page.vw / page.vh : 0;
   // beside the key to the disciplines the stretches are empty steps; in one narrow column each discipline carries its own
   const wanted = flowing.matches ? '[data-plate]:not(.svc-step), [data-plate-flow]' : '[data-plate]';
   page.stops = $$(wanted).map((el) => { const r = el.getBoundingClientRect(); return { plate: plates[el.dataset.plate || el.dataset.plateFlow], top: r.top + scrollY, end: r.bottom + scrollY, quick: el.matches('.svc-step'), words: $('[data-pin]', el) }; });
@@ -33,6 +33,12 @@ export function at(focus, run) {
   return { a: i, b: i, T: 0, stay };
 }
 
+/** Where a landscape has a bright sky, the words push its horizon up ahead of them, so that they are always over the
+    land. How far, as a share of the screen. */
+export function push(stop) {
+  return stop.words && stop.plate.pin ? Math.max(0, stop.plate.pin - stop.words.getBoundingClientRect().top / page.vh) : 0;
+}
+
 /** The runs on the screen, from the top down, with where each starts and ends; and the edges on or near it. */
 export function sheets() {
   const { stops, runs, vh } = page;
@@ -48,24 +54,40 @@ export function sheets() {
 const covered = (e, y) => { const n = clamp(1 - Math.abs(y - e.y) / e.beside); return clamp(n * n * (3 - 2 * n) * 1.4); };
 
 // ---------------------------------------------------------------- the words
+const quiet = $$('[data-quiet]:not([data-place]), [data-quiet-flow]').map((el) => ({ el, soft: +(el.dataset.quiet || el.dataset.quietFlow), edge: el.dataset.edge || '', island: 'island' in el.dataset ? 1 : 0 }));
+/** The boxes of words on or near the screen, in CSS pixels: left, top, right, bottom, how softly the lines stop before them, and whether water lines ring them. */
+export function words() {
+  const { vw, vh } = page, k = vw < 760 ? 0.55 : 1, list = [];
+  for (const { el, soft, edge, island } of quiet) {
+    if (flowing.matches ? el === panel : el.dataset.quietFlow) continue;
+    const r = el.getBoundingClientRect(), far = soft * k;
+    if (r.bottom < -far || r.top > vh + far || r.width < 8) continue;
+    list.push([edge.includes('l') ? -400 : r.left - 8, r.top - 6, edge.includes('r') ? vw + 400 : r.right + 8, r.bottom + 6, far, island]);
+  }
+  return list;
+}
 const nav = $('[data-nav]'), place = $('[data-place]'), panel = $('.svc-panel:not(.svc-twin)'), twin = $('.svc-twin'), last = $('.svc[data-plate-flow="night"]'), bar = $('meta[name="theme-color"]');
 const now = new Map();
 function tone(el, dark) { if (!el || now.get(el) === dark) return; now.set(el, dark); el.classList.toggle('on-night', dark); el.classList.toggle('on-paper', !dark); }
 let strip = '', cut = '';
 
-/** Gives the menu, the key and the place name the tone of the sheet they are over. `colours` are the sheets' own at the top of the screen. */
-export function tones({ shown, edges }, colours) {
+/** Gives the menu, the key and the place name the tone of the sheet they are over. `colours` are the sheets' own at the
+    top of the screen; the place name adds its own box to `boxes` when it is showing. */
+export function tones({ shown, edges }, colours, boxes) {
   const line = 42, under = shown.findIndex((r) => r.end > line), i = under < 0 ? shown.length - 1 : under;
   let c = colours[i], dark = shown[i].dark;
   for (const e of edges) { const m = covered(e, line); if (m > 0) c = c.map((v, k) => mix(v, e.ink[k], m)); if (m > 0.5) dark = e.dark; }
   tone(nav, dark);
   const css = `rgb(${c.map((v) => Math.round(v * 255)).join(' ')})`;
-  if (css !== strip) { strip = css; nav.style.setProperty('--strip', css); if (bar) bar.content = `#${c.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`; }
-  // the place name is at the foot of the screen, and names what is in the middle of it: it steps aside while an edge passes between
+  if (css !== strip) { strip = css; nav?.style.setProperty('--strip', css); if (bar) bar.content = `#${c.map((v) => Math.round(v * 255).toString(16).padStart(2, '0')).join('')}`; }
+  // the place name is at the foot of the screen, and names what is in the middle of it: it steps aside while an edge
+  // passes between the two, and wherever the page's own words need the room
   if (place) {
-    const { vh } = page, low = shown.at(-1);
-    place.classList.toggle('is-cut', edges.some((e) => e.y > vh * 0.5 - 20 && e.y < vh + 40));
-    tone(place, low.dark);
+    const { vh } = page, r = place.getBoundingClientRect(), crossed = edges.some((e) => e.y > vh * 0.5 - 20 && e.y < vh + e.above);
+    const away = crossed || boxes.some((b) => b[1] < r.bottom + 6 && b[3] > r.top - 6 && b[0] < r.right && b[2] > r.left);
+    place.classList.toggle('is-cut', away);
+    tone(place, shown.at(-1).dark);
+    if (!away && place.classList.contains('is-in')) boxes.push([r.left - 8, r.top - 6, r.right + 8, r.bottom + 6, 24, 0]);
   }
   // an edge that crosses the key shows one half of it in each tone, using a second copy
   last?.classList.toggle('on-night', flowing.matches);
