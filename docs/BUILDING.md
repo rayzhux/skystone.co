@@ -38,6 +38,9 @@ page, the pointer or the sun moves. When nothing moves, nothing is drawn.
   of the sun's disc a point can see. Shadows are therefore sharp where things touch and soft further away, at any size
   and any hour, without shadow maps.
 - **Stone** is made on the graphics card when the page opens (`stone.js`), so there is nothing to download.
+- **The four stones on the terrace** are turned to the evening sun, so each has a face in light and a face in shade. The
+  layers in them are worked out in depth (`bedding` in `lights.js`), so they run round corners and through openings.
+  The terrace looks away from the sun and has its own sky: slate blue, then rose in the last hour (`awayAt` in `sun.js`).
 - **Carved words** are measured letter by letter from the browser's own layout, turned into a distance field, and
   drawn as V-shaped cuts.
 - **Water** is a true mirror picture of the court, bent by ripples; the ripples also throw light on the wall.

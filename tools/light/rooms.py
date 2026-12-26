@@ -149,13 +149,13 @@ def stones():
     r.quad((-300, 0, -T), (2040, 0, 0), (0, 0, T), (0, 1, 0), den=.06); r.quad((-300, H, -T), (2040, 0, 0), (0, 0, T), (0, -1, 0), mat=FLOOR, den=.1)
     beam = rect2(-3000, -70, 4500, 0); r.ghost(beam, 0); r.ghost(beam, -T); r.block((-3000, -70, 0), (4500, -70, 0), (4500, -70, -T), (-3000, -70, -T))
     slab = lambda cx, w, h, y=0: rect2(cx - w / 2, H - y - h, cx + w / 2, H - y)
-    def stone(shape, z, d, name=None):
-        r.poly(shape, z, 1); r.sides(shape, z - d, z, out=1, skip=lambda p: p[1] > H - .5); r.ghost(shape, z - d)
+    def stone(cx, shape, z, d):   # each is turned to the afternoon sun, so that one face is in light and one in shade
+        with r.turned(-32, cx, z): r.poly(shape, z, 1); r.sides(shape, z - d, z, out=1, skip=lambda p: p[1] > H - .5); r.ghost(shape, z - d)
     a, b, c, d = 190, 545, 899, 1250
-    stone(slab(a, 176, 410).difference(Point(a, H - 268).buffer(54, 40)), -230, 40)
-    for cx, h, z in ((b - 66, 400, -250), (b, 330, -210), (b + 66, 368, -270)): stone(slab(cx, 46, h), z, 46)
-    stone(unary_union([slab(c, 196, 150), slab(c, 132, 285), slab(c, 68, 410)]), -230, 62)
-    stone(slab(d, 188, 404).difference(rect2(d - 40, H - 312, d + 40, H + 1)), -230, 44)
+    stone(a, slab(a, 176, 410).difference(Point(a, H - 268).buffer(54, 40)), -230, 78)
+    for cx, h, z in ((b - 70, 400, -250), (b, 330, -210), (b + 70, 368, -270)): stone(cx, slab(cx, 46, h), z, 62)
+    stone(c, unary_union([slab(c, 190, 150), slab(c, 128, 285), slab(c, 66, 410)]), -230, 92)
+    stone(d, slab(d, 188, 404).difference(rect2(d - 40, H - 312, d + 40, H + 1)), -230, 72)
     r.quad((-300, H, -760), (2040, 0, 0), (0, 0, 760 - T), (0, -1, 0), mat=FLOOR, den=.15)
     r.quad((-1500, H, -1150), (4440, 0, 0), (0, 0, 390), (0, -1, 0), mat=FLOOR, den=.03)
     for x0, x1 in ((-1500, -300), (1740, 2940)): r.quad((x0, H, -760), (x1 - x0, 0, 0), (0, 0, 760), (0, -1, 0), mat=FLOOR, den=.03)

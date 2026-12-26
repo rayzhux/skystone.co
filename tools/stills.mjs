@@ -18,7 +18,7 @@ const PICTURES = {
   hall: { sel: '.hall', t: 8.55, dpr: 1.6 },
   ...Object.fromEntries(DOORS.map((d) => [d, { sel: `[data-room="${d}"]`, t: 9.25, dpr: 2 }])),
   dial: { sel: '.dial', t: 11.1, dpr: 1.6, plain: true, white: true, area: (b, c) => ({ x: b.x + b.width / 2 - c * 2.15, y: b.y, width: c * 4.3, height: c * 1.9065 * 1.3 }) },
-  stones: { sel: '.terrace-all', t: 15.55, dpr: 1.6 },
+  stones: { sel: '.terrace-all', t: 16.05, dpr: 1.6 },
   court: { sel: '.court', t: 17, dpr: 1.6 },
   stone: { t: 8.6, dpr: 1, tile: 1024, plain: true, q: .93 },
   og: { t: 8.3, dpr: 1, view: [1200, 630], words: true, jpeg: '../og.jpg' },

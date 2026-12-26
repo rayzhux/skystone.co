@@ -4,7 +4,7 @@ and writes what the page loads.
 Everything is in design pixels: x to the right, y DOWN the page, z OUT of the wall towards the reader.
 The page plane is z = 0. Inside, y is flipped so that up is positive, which is what the tracer and the page use.
 """
-import json, math, os, subprocess, tempfile
+import contextlib, json, math, os, subprocess, tempfile
 import numpy as np
 import shapely
 from shapely.geometry import Polygon, MultiPolygon, Point, box as rect2
@@ -39,10 +39,21 @@ class Room:
         self.name, self.w, self.h, self.den = name, w, h, density
         self.pos, self.nor, self.uv, self.tex, self.mat, self.idx = [], [], [], [], [], []
         self.charts, self.hidden, self.tris = [], [], []
+        self.spin = None
+
+    @contextlib.contextmanager
+    def turned(self, degrees, x, z):
+        """Everything built inside this block is turned round an upright axis at (x, z). Above 0 a front turns to the right."""
+        a = math.radians(degrees); self.spin = (math.cos(a), math.sin(a), x, z); yield; self.spin = None
+
+    def _turn(self, v, place=True):
+        if not self.spin: return v
+        c, s, x, z = self.spin; v = np.asarray(v, float); X, Z = (v[..., 0] - x, v[..., 2] - z) if place else (v[..., 0], v[..., 2])
+        return np.stack([X * c + Z * s + (x if place else 0), v[..., 1], Z * c - X * s + (z if place else 0)], -1)
 
     # -- low level -------------------------------------------------------------
     def _mesh(self, P, N, UV, TX, I, mat, chart):
-        b = len(self.pos)
+        b = len(self.pos); P, N = [self._turn(p) for p in P], [self._turn(n, False) for n in N]
         for p, n, uv, tx in zip(P, N, UV, TX):
             self.pos.append((p[0], -p[1], p[2])); self.nor.append((n[0], -n[1], n[2])); self.uv.append((chart, uv[0], uv[1])); self.tex.append(tx); self.mat.append(mat)
         for a, c, d in I:
@@ -53,7 +64,7 @@ class Room:
 
     def _chart(self, S, N, valid):
         """S, N: (rows, cols, 3) sample positions and normals; valid: (rows, cols)."""
-        self.charts.append(dict(S=S, N=N, valid=valid)); return len(self.charts) - 1
+        self.charts.append(dict(S=self._turn(S), N=self._turn(N, False), valid=valid)); return len(self.charts) - 1
 
     # -- surfaces ----------------------------------------------------------------
     def quad(self, o, u, v, n, mat=STONE, den=None, seg=1):
@@ -146,7 +157,7 @@ class Room:
 
     def block(self, *corners, mat=STONE):
         """Something the reader never sees that still blocks and bounces light."""
-        q = [(c[0], -c[1], c[2]) for c in corners]
+        q = [(c[0], -c[1], c[2]) for c in (self._turn(c) for c in corners)]
         for i in range(1, len(q) - 1): self.tris.append((q[0], q[i], q[i + 1], ALBEDO[mat]))
 
     def ghost(self, shape, z, mat=STONE):

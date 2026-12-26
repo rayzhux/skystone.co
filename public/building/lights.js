@@ -97,14 +97,23 @@ float sunAt(vec3 p, vec3 n, vec3 s, float px){
 
 // The terrace: four stones, each cut in its own way, under a deep lintel.
 LIGHT.stones = /* glsl */`
-float ring(vec3 p, vec3 s, float z, float px){ if(s.z<=.01||p.z>z-.1) return 1.; float t=(z-p.z)/s.z; return opens(inRound(p.xy+s.xy*t,vec2(190.,-272.),54.),t,px); }
-float slab(vec3 p, vec3 s, float cx, float w, float y0, float y1, float z, float d, float px){ return hides(p,s,vec3(cx-w*.5,y0,z-d),vec3(cx+w*.5,y1,z),px); }
+#define BEDDED
+// water laid this stone down level by level, and the levels run through the whole block: round its corners and through its openings
+float hash1(float x){ return fract(sin(x*127.1+3.7)*43758.5); }
+float level(float x){ float i=floor(x), f=x-i; f=f*f*(3.-2.*f); return mix(hash1(i),hash1(i+1.),f)-.5; }
+vec3 bedding(vec3 p, float px){ float id=floor(p.x/360.), y=p.y+id*733.+p.x*.03+7.*sin(p.x*.011+p.z*.015+id*2.)+2.*sin(p.x*.041-p.z*.033);
+  float k=level(y*.019)*.85+level(y*.071)*.62+level(y*.23)*.42*smoothstep(2.6,1.,px)+level(y*.61)*.24*smoothstep(1.1,.4,px);
+  return 1.+k*vec3(.150,.196,.262); }
+// each stone is turned 32 degrees to the left: instead of turning it, turn the ray the other way
+vec3 turn(vec3 v){ return vec3(v.x*.84805+v.z*.52992,v.y,v.z*.84805-v.x*.52992); }
+float ring(vec3 p, vec3 s, float z, float px){ if(s.z<=.01||p.z>z-.1) return 1.; float t=(z-p.z)/s.z; return opens(inRound(p.xy+s.xy*t,vec2(0.,-272.),54.),t,px); }
+float slab(vec3 p, vec3 s, float x, float w, float y0, float y1, float d, float px){ return hides(p,s,vec3(x-w*.5,y0,-d),vec3(x+w*.5,y1,0.),px); }
 float sunAt(vec3 p, vec3 n, vec3 s, float px){
-  p+=n*.4; if(p.z>-.1) return 1.; float v=1.-hides(p,s,vec3(-3e3,0.,-90.),vec3(4.5e3,70.,0.),px); const float F=-545.;
-  float a=slab(p,s,190.,176.,F,-130.,-230.,40.,px); if(a>0.) a*=1.-ring(p,s,-230.,px)*ring(p,s,-270.,px); v*=1.-a;
-  v*=1.-slab(p,s,479.,46.,F,-140.,-250.,46.,px); v*=1.-slab(p,s,545.,46.,F,-210.,-210.,46.,px); v*=1.-slab(p,s,611.,46.,F,-172.,-270.,46.,px);
-  v*=1.-slab(p,s,899.,196.,F,-390.,-230.,62.,px); v*=1.-slab(p,s,899.,132.,F,-255.,-230.,62.,px); v*=1.-slab(p,s,899.,68.,F,-130.,-230.,62.,px);
-  v*=1.-slab(p,s,1183.,54.,F,-136.,-230.,44.,px); v*=1.-slab(p,s,1317.,54.,F,-136.,-230.,44.,px); v*=1.-slab(p,s,1250.,188.,-228.,-136.,-230.,44.,px);
+  p+=n*.4; if(p.z>-.1) return 1.; float v=1.-hides(p,s,vec3(-3e3,0.,-90.),vec3(4.5e3,70.,0.),px); const float F=-545.; vec3 d=turn(s), q=turn(p-vec3(190.,0.,-230.));
+  float a=slab(q,d,0.,176.,F,-130.,78.,px); if(a>0.) a*=1.-ring(q,d,0.,px)*ring(q,d,-78.,px); v*=1.-a;
+  v*=1.-slab(turn(p-vec3(475.,0.,-250.)),d,0.,46.,F,-140.,62.,px); v*=1.-slab(turn(p-vec3(545.,0.,-210.)),d,0.,46.,F,-210.,62.,px); v*=1.-slab(turn(p-vec3(615.,0.,-270.)),d,0.,46.,F,-172.,62.,px);
+  q=turn(p-vec3(899.,0.,-230.)); v*=1.-slab(q,d,0.,190.,F,-390.,92.,px); v*=1.-slab(q,d,0.,128.,F,-255.,92.,px); v*=1.-slab(q,d,0.,66.,F,-130.,92.,px);
+  q=turn(p-vec3(1250.,0.,-230.)); v*=1.-slab(q,d,-67.,54.,F,-136.,72.,px); v*=1.-slab(q,d,67.,54.,F,-136.,72.,px); v*=1.-slab(q,d,0.,188.,-228.,-136.,72.,px);
   return v;
 }`;
 

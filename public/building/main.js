@@ -15,7 +15,7 @@
 //   data-sun="8.3"           the solar time when this element is in the middle of the window ("9.4@-.3 14.6@.3" for more)
 import { context, program, texture, bind, fullscreen } from './gl.js';
 import { VIEW, SKY, FILM } from './glsl.js';
-import { lightAt } from './sun.js';
+import { lightAt, awayAt } from './sun.js';
 import { limestone } from './stone.js';
 import { loadRoom, forget } from './room.js';
 import { makeWall } from './wall.js';
@@ -81,7 +81,7 @@ function measurePage() {
   wall.build([{ rect: whole, holes: [...open, ...areas.map((a) => a.rect), ...darks], face: STONE }, ...areas.map((a) => ({ ...a, holes: open, face: STONE })), ...darks.map((rect) => ({ rect, holes: open, face: DARK }))]);
 
   S.path = $$('[data-sun]').filter(shown).flatMap((el) => { const b = pageBox(el), c = (b[1] + b[3]) / 2; return el.dataset.sun.split(' ').map((p) => { const [t, off = 0] = p.split('@').map(Number); return { y: c + off * S.vh - S.vh / 2, t }; }); });
-  S.path.push({ y: 0, t: S.path.find((p) => p.y <= 0)?.t ?? 8.2 }); S.path = S.path.filter((p) => p.y >= 0).sort((a, b) => a.y - b.y);
+  S.path.push({ y: 0, t: S.path.find((p) => p.y <= 0)?.t ?? (S.path.length === 1 ? S.path[0].t : 8.2) }); S.path = S.path.filter((p) => p.y >= 0).sort((a, b) => a.y - b.y);
   for (const c of S.cuts) { c.on = shown(c.el); if (c.cut && c.on) { const b = c.el.getBoundingClientRect(), key = keyOf(c.el); if (key !== c.key) { c.stale = true; } else { c.cut.rect[0] = b.left + scrollX + c.cut.off[0]; c.cut.rect[1] = b.top + scrollY + c.cut.off[1]; } } }
   bring();
 }
@@ -132,7 +132,7 @@ export function picture() {
     },
   };
   const bottom = top + S.H, seen = S.rooms.filter((o) => o.on && o.room && o.box[3] > top && o.box[1] < bottom); seen.forEach((o) => o.room.prepare(L));
-  const air = (horizon, flip = 0, near = 1) => { const u = sky.use(); fr.uniforms(u); gl.uniform3fv(u.uLow, L.low); gl.uniform3fv(u.uHigh, L.high); gl.uniform4f(u.uWin, 0, -bottom, S.vw, -top); gl.uniform1f(u.uFlip, flip); gl.uniform1f(u.uHorizon, horizon); gl.uniform1f(u.uNear, near); fullscreen(gl); };
+  const air = (horizon, flip = 0, near = 1, [low, high] = [L.low, L.high]) => { const u = sky.use(); fr.uniforms(u); gl.uniform3fv(u.uLow, low); gl.uniform3fv(u.uHigh, high); gl.uniform4f(u.uWin, 0, -bottom, S.vw, -top); gl.uniform1f(u.uFlip, flip); gl.uniform1f(u.uHorizon, horizon); gl.uniform1f(u.uNear, near); fullscreen(gl); };
   // the court has no sea behind it: there the sky begins at the far edge of the pool, and the pool finishes the circle
   const pool = seen.find((o) => o.room.d.water); let edge = 0;
   if (pool) {
@@ -146,7 +146,9 @@ export function picture() {
     if (o.free) { o.room.draw(fr, o.at[0], -o.at[1], o.s); continue; }
     const x0 = Math.max(0, Math.floor(o.box[0] * dpr) - 1), x1 = Math.ceil(o.box[2] * dpr) + 1, y1 = Math.ceil((bottom - o.box[1]) * dpr) + 1, y0 = Math.floor((bottom - o.box[3]) * dpr) - 1;
     gl.enable(gl.SCISSOR_TEST); gl.scissor(x0, y0, x1 - x0, y1 - y0); o.room.draw(fr, o.at[0], -o.at[1], o.s);
-    if (o === pool) { water.draw(fr, o, (edge + bottom) / S.H - 1.5 / HH); air(edge, 0, .9999); } gl.disable(gl.SCISSOR_TEST);
+    if (o === pool) { water.draw(fr, o, (edge + bottom) / S.H - 1.5 / HH); air(edge, 0, .9999); }
+    if (o.el.dataset.room === 'stones') air(eye[1], 0, .9999, awayAt(L));
+    gl.disable(gl.SCISSOR_TEST);
   }
   air(eye[1]);
   carver.draw(fr, S.cuts.filter((c) => c.on && c.cut && c.cut.rect[1] < bottom && c.cut.rect[1] + c.cut.rect[3] > top).map((c) => c.cut));

@@ -284,7 +284,7 @@ html:not(.built) .ground, html:not(.built) .footer { background: #17171A; }
   .contact-actions .stone-btn-sun { padding-inline: 24px; }
   .contact-details { grid-template-columns: 1fr; gap: 24px; }
   .page-missing { grid-template-columns: 1fr; align-content: start; padding-top: calc(var(--nav) + 40px); }
-  .missing-door { width: 46vw; justify-self: start; max-height: none; }
+  .missing-door { width: 46vw; justify-self: end; max-height: none; }
   .footer-wrap { grid-template-columns: 1fr; }
   .footer-disclaimer { grid-column: 1; }
   .footer-meta { flex-direction: column; }

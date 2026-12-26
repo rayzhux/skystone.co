@@ -29,6 +29,9 @@ void main(){
   Stone st=stoneAt(face?vec2(pg.x,-pg.y):vTex*uAt.z,uBase[vMat],vMat==5?.03:.055);
   if(vMat==1) { st.albedo=uBase[1]; st.slope*=.15; }
   if(face) courses(pg,px*uAt.z,st);
+#ifdef BEDDED
+  if(vMat==0) st.albedo*=bedding(vP,px);
+#endif
   vec3 m=tilt(n,vP,vTex,st.slope); float g=dot(n,uSun), c=max(dot(m,uSun),0.)*smoothstep(0.,.05,g);
   float v=c>0.?sunAt(vP,n,uSun,px)*dawn(pg.y+vP.z*.12):0.;
   vec3 e=soft(vUv)*(1.+(m.y-n.y)*.35)*uFill+uSunC*c*v;
@@ -50,6 +53,8 @@ void main(){ int a=int(uKey.x), b=int(uKey.y); o=vec4(uSkyC*m(0)+uGndC*m(1)+uSun
 
 // deep rooms let in a little less of the day than their open doorway suggests
 const FILL = { disc: .74, blade: .66, order: .84, arches: .92 };
+// the four stones on the terrace were cut from a deeper bed than the wall
+const OWN_STONE = { stones: [.735, .682, .600] };
 
 let compose = null; const programs = new Map();
 export const forget = () => { compose = null; programs.clear(); };   // after the graphics card has let go of everything
@@ -75,7 +80,7 @@ export async function loadRoom(gl, base, file, kind, extras) {
   gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, W, H, layers, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(img.data.buffer));
   const light = texture(gl, { w: W, h: H, internal: gl.halfFloat ? gl.RGBA16F : gl.RGBA8 }), fb = target(gl, light);
   const extra = extras ? await extras(gl, d) : null;
-  let lit = NaN;
+  let lit = NaN, colours = null;
   return {
     d, w: d.w, h: d.h,
     ready: () => prog.ready() && compose.ready(),
@@ -91,7 +96,8 @@ export async function loadRoom(gl, base, file, kind, extras) {
     },
     draw(frame, x, y, s, mirror = 0) {
       const u = prog.use(); frame.uniforms(u); gl.uniform2f(u.uMirror, mirror, -(d.water || 0)); gl.uniform1f(u.uFill, FILL[kind] || 1);
-      gl.uniform4f(u.uAt, x, y, s, 0); bind(gl, 1, light, u.uLight); gl.uniform3fv(u.uBase, frame.base);
+      gl.uniform4f(u.uAt, x, y, s, 0); bind(gl, 1, light, u.uLight);
+      gl.uniform3fv(u.uBase, colours ||= OWN_STONE[kind] ? [...OWN_STONE[kind], ...frame.base.slice(3)] : frame.base);
       if (extra) extra(gl, u);
       body.draw();
     },

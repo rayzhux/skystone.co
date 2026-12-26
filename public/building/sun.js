@@ -42,6 +42,13 @@ export function lightAt(t) {
   return out;
 }
 
+// The sky on the side away from the sun, as the terrace sees it: slate blue in the afternoon, then the rose of the last hour.
+const AWAY = [{ t: 15.4, low: [.285, .335, .430], high: [.070, .135, .290] }, { t: 16.5, low: [.560, .400, .385], high: [.095, .140, .310] }];
+export function awayAt(L) {
+  const [a, b] = AWAY, k = clamp((L.t - a.t) / (b.t - a.t));
+  return ['low', 'high'].map((c) => mix3(a[c], b[c], k).map((v) => v * 1.12 / L.exposure));
+}
+
 export function clockAt(t) {
   const m = Math.round((t + CLOCK) * 60), h = Math.floor(m / 60);
   return `${String(h).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
