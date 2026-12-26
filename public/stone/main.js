@@ -99,7 +99,7 @@ function wake() {
   // ------------------------------------------------------------ the visitor
   const lean = { x: 0, y: 0, tx: 0, ty: 0 }, hand = { x: 0, y: 0, tx: 0, ty: 0, on: 0, to: 0 };
   const path = { x: 0, y: 0, on: false };    // where the hand was at the last step
-  let was = null, rolled = 0, at = scrollY, fast = false, count = 0;
+  let was = null, rolled = 0, at = scrollY, count = 0;
   let idle = 0, awake = 1;
   if (matchMedia('(hover: hover)').matches) {
     addEventListener('pointermove', (e) => {
@@ -125,12 +125,10 @@ function wake() {
       lean.x += (lean.tx - lean.x) * e; lean.y += (lean.ty - lean.y) * e;
       hand.x += (hand.tx - hand.x) * f; hand.y += (hand.ty - hand.y) * f; hand.on += (hand.to - hand.on) * e;
     }
-    // By the time this is on the screen the page has scrolled on, so more is drawn on the side it is going to. When it
-    // goes too fast for that, the canvas keeps to the screen instead: nobody sees the stone slip, but a bare strip shows.
-    const jump = scrollY - at, lead = Math.round(jump * 1.3);
+    // by the time this is on the screen the page has scrolled on, so more is drawn on the side it is going to
+    const jump = scrollY - at;
     at = scrollY;
-    fast = Math.abs(lead) > spare * 0.85;
-    now.pad = fast ? spare : spare - lead;
+    now.pad = spare - Math.round(clamp(jump * 1.3, -0.85 * spare, 0.85 * spare));
     now.eye = [now.w * (0.5 + 0.10 * lean.x), now.pad + now.vh * (0.5 + 0.08 * lean.y)];
     light(hourAt(Math.max(0, scrollY)) - (1 - now.intro) ** 3 * 5.5);
     count = places.lay(now, hand);
@@ -162,9 +160,8 @@ function wake() {
     if (n) slabs.draw(u, n, places.turned);
     // between two frames of ours the browser scrolls on. The canvas goes along with the words the slabs belong to, or
     // stays with the screen while the wall does, so neither is ever seen to slip.
-    const held = places.held || fast;
-    canvas.classList.toggle('held', held);
-    canvas.style.transform = `translate3d(0, ${held ? -now.pad : top}px, 0)`;
+    canvas.classList.toggle('held', places.held);
+    canvas.style.transform = `translate3d(0, ${places.held ? -now.pad : top}px, 0)`;
     root.classList.toggle('away', scrollY > now.vh * 0.3 || now.intro < 0.8);
     return n;
   }

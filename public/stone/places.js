@@ -131,9 +131,10 @@ export function createPlaces() {
     const foot = Math.max(...words.map((el) => el.getBoundingClientRect().bottom)), low = clamp((b[1] + b[3] - foot) / b[3], 0.16, 0.42);
     for (let i = 0; i < m; i++) {
       const x0 = Math.round((i * b[2]) / m), x1 = Math.round(((i + 1) * b[2]) / m);
+      // the wall closes from left to right; its gaps are gone by the time the heading comes up
       const open = now.calm ? 0 : 1 - smooth(now.vh * (1.02 - 0.03 * i), now.vh * (0.50 - 0.03 * i), b[1]), down = open * (24 + 34 * i);
       put(now, `lobby${i}`, [b[0] + x0, b[1] + down, x1 - x0, b[3] - down], {
-        wx: (i / m - 0.5) * A, wy: 1 - down / b[3], k: 1 / b[3], from: LOBBY, sun: [now.sun[0] * A * 0.62, -0.015], gold: low, power: 0.8, reach: 0.55, turn: -0.75 * open,
+        wx: (i / m - 0.5) * A, wy: 1 - down / b[3], k: 1 / b[3], from: LOBBY, sun: [now.sun[0] * A * 0.62, -0.015], gold: low, power: 0.8, reach: 0.55, turn: -0.75 * open ** 1.6,
       });
     }
   }
