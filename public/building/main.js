@@ -36,7 +36,7 @@ const INK = [.072, .062, .054, .40, .125, .024];
 const BASE = [STONE, SUN, FLOOR, BRONZE, DARK, FINE].flat();
 const MOST_PIXELS = 9.6e6;
 
-const S = { vw: root.clientWidth, vh: innerHeight, t: 8.2, goal: 8.2, eye: [0, 0], lean: 0, look: [0, 0], quality: 1, scale: 1, clock: 0, wallTop: 0, path: [], pick: null, dawn: 1, wait: 0, rooms: [], cuts: [], blocks: [], wings: [], dial: null, locked: q.has('t') ? +q.get('t') : null };
+const S = { vw: root.clientWidth, vh: innerHeight, t: 8.2, goal: 8.2, eye: [0, 0], lean: 0, look: [0, 0], quality: 1, scale: 1, clock: 0, wallTop: 0, path: [], pick: null, dawn: 1, wait: 0, rooms: [], cuts: [], blocks: [], wings: [], dial: null, locked: q.has('hour') ? +q.get('hour') : null };
 let gl, sky, grain, wall, water, carver, rod, alive = false, raf = 0, last = 0, running = false;
 
 // ---------------------------------------------------------------- the name: a distance field for its shadows
@@ -194,13 +194,16 @@ function tick(now) {
 }
 // Ten pictures at a time: if they come too slowly, go straight to a resolution that should do. After a long smooth
 // stretch try a finer one again, but not for ever: a device that has fallen back three times stays where it is.
-// Where even the coarsest is hopeless, the page changes to its still pictures.
-const pace = []; let smoothRuns = 0, falls = 0, hopeless = 0;
+// Where even the coarsest is hopeless, the page changes to its still pictures. And where fewer pixels change nothing,
+// pixels are not the trouble: a laptop or phone saving power shows 30 pictures a second at most. Then they stay fine.
+const pace = []; let smoothRuns = 0, falls = 0, hopeless = 0, late = 25, first = 0;
 function keepPace(gap) {
   const n = pace.push(gap); if (n < 10 && !(n > 2 && pace.reduce((a, b) => a + b) > 500)) return;
   const mid = pace.sort((a, b) => a - b)[n >> 1], least = Math.max(.5, .62 / S.full); pace.length = 0;
-  if (mid > 25) {
-    smoothRuns = 0; if (S.quality > least) { falls++; S.quality = Math.max(least, S.quality * clamp(Math.sqrt(18 / mid), .4, .9)); }
+  if (mid > late) {
+    smoothRuns = 0;
+    if (S.quality > least) { if (S.quality === 1) first = mid; falls++; S.quality = Math.max(least, S.quality * clamp(Math.sqrt(18 / mid), .4, .9)); }
+    else if (mid < 45 && mid > first * .9) { late = 45; falls = 0; S.quality = 1; }
     else if (mid > 120 && ++hopeless > 3 && !q.has('live')) still('speed');
   }
   else if (mid < 19 && S.quality < 1 && falls < 3 && ++smoothRuns > 14) { smoothRuns = 0; S.quality = Math.min(1, S.quality * 1.2); }

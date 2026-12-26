@@ -24,7 +24,7 @@ ES modules need a server; opening `index.html` from disk will not run the buildi
 Dev helpers, as queries on any page:
 - `?live` runs the building even without a graphics card or with less motion asked for, and exposes
   `window.__building` (`S` is its state; `picture()` draws one frame).
-- `?t=16.5` holds the sun at that solar hour. `?noon` skips the sunrise. `?dpr=1` fixes the resolution.
+- `?hour=16.5` holds the sun at that solar hour. `?noon` skips the sunrise. `?dpr=1` fixes the resolution.
 
 ## Structure
 
