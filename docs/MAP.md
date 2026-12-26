@@ -127,8 +127,12 @@ and the place name take the tone of whatever is behind them.
 
 ## When it cannot be drawn
 
-- **No WebGL2, or a machine too slow for it:** `stills.js` shows pictures of the same landscapes, which follow the page
-  in the same way. Before that, a slow machine gets a coarser drawing, and then a looser grid.
+- **A slow machine** gets a coarser drawing: fewer points, and a looser grid under the land. `pace.js` decides by the
+  middle one of twenty waits between frames, and tries the finest drawing again once frames have come on time for a
+  while. Where a coarser drawing brings no more frames it is taken back at once: a phone saving its battery, or Safari
+  showing the page inside another page, allows only thirty frames a second however little is drawn.
+- **No WebGL2, or a machine that cannot keep up at all:** `stills.js` shows pictures of the same landscapes, which
+  follow the page in the same way.
 - **No JavaScript:** the words on paper and night, with a picture of the coast at the top.
 - **Reduced motion:** no opening and no drifting. The map changes only when the reader scrolls, and holds still
   otherwise.
@@ -141,7 +145,7 @@ They run the real page in headless Chromium. On a machine without a graphics car
 
 | Command | What it does |
 | --- | --- |
-| `node tools/check.mjs [map] [words] [lowwords] [phonewords] [page] [links] [phone] [still] [pages]` | The checks; all of them by default. The three about words measure the contrast of every line of type against the finished drawing at about forty heights |
+| `node tools/check.mjs [pace] [map] [words] [lowwords] [phonewords] [page] [links] [phone] [still] [pages]` | The checks; all of them by default. The three about words measure the contrast of every line of type against the finished drawing at about forty heights |
 | `node tools/perf.mjs [laptop] [desktop] [phone]` | Milliseconds a frame for every landscape |
 | `node tools/pictures.mjs [key] [still] [og] [icon]` | Makes the small pictures, the fallback pictures, the sharing card and the icon from the map. **Run it after any change to how a landscape looks** |
 | `node tools/land.mjs [coast] [massif] [dunes]` | Makes the terrain files |

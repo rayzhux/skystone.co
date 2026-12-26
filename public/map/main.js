@@ -12,6 +12,7 @@ import { FIELDS, OPENING, PLATES, during, mixLook } from './atlas.js';
 import { camera, clamp, mix, mixView, project, ray, smooth } from './camera.js';
 import { readStars, sidereal } from './sky.js';
 import { at, measure, page, push, sheets, tones, words } from './page.js';
+import { Pace } from './pace.js';
 import { stills } from './stills.js';
 
 const root = document.documentElement, params = new URLSearchParams(location.search);
@@ -64,21 +65,14 @@ function start(gl) {
     }));
   }
 
-  // ---- the size of the drawing: never coarser than the screen's own points, finer where the machine can keep up, and
-  // no more than ten million pixels to begin with
-  let dpr = Math.max(1, Math.min(devicePixelRatio || 1, 2, Math.sqrt(1e7 / (page.vw * page.vh)))), light = false, gap = false, slow = 0, frames = 0;
-  function fit() { const w = Math.round(page.vw * dpr), h = Math.round(page.vh * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
-  /** Steps down when frames come late: fewer points, then a looser grid. A machine that still cannot keep up is given the
-      still pictures. */
-  function pace(ms) {
-    const long = ms > 400, first = long && !gap; gap = long;
-    if (first) return;                     // one long wait is the browser's own; two in a row are the drawing's
-    frames++; slow = mix(slow, Math.min(ms, 400), frames < 8 ? 0.3 : 0.1);
-    if (frames < 10 || slow < 27) return;
-    const hopeless = slow > 150 || (slow > 95 && light && frames > 30);
-    if (dpr > 1) { dpr = Math.max(1, dpr - (slow > 45 ? 1 : 0.5)); frames = slow = 0; fit(); }
-    else if (hopeless && !params.has('map')) stop();
-    else if (!light) { light = true; e.coarser(); frames = slow = 0; }
+  // ---- the size of the drawing: at least one point for each CSS pixel, at most two, and no more than ten million in all
+  const finest = () => Math.max(1, Math.min(devicePixelRatio || 1, 2, Math.sqrt(1e7 / (page.vw * page.vh))));
+  const pace = new Pace(finest());
+  /** Setting the size empties the canvas, so this comes just before the drawing. */
+  function fit() {
+    pace.finest = finest(); e.loosen(pace.loose);
+    const w = Math.round(page.vw * pace.dpr), h = Math.round(page.vh * pace.dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
   }
 
   // ---- the opening: the name lies in the water, then re-forms as the coast
@@ -149,12 +143,13 @@ function start(gl) {
       const coast = page.stops[0].plate, from = during(OPENING, 0, tall);
       need(OPENING); need(coast);
       if (!ready(OPENING) || !e.compiled) { short = true; return; }
-      opening.t += dt;
-      const s = scenes[0], left = !on.shown.some((r) => r.from === 0) || (s && (s.A !== coast || s.B !== coast));
-      if (opening.t > 1.9 && ready(coast)) opening.T = Math.min(1, opening.T + dt / (left ? 0.5 : 3));
+      // whoever moves on before it is over goes straight to the landscape they went to, and quickly
+      const s = scenes[0], next = s ? s.plate : coast, left = s && (s.t > 0 || next !== coast);
+      opening.t += dt * (left ? 4 : 1);
+      if (opening.t > 1.9 && ready(next)) opening.T = Math.min(1, opening.T + dt / (left ? 0.5 : 3));
       if (opening.T < 1 && on.shown[0].from === 0) {
         const t = smooth(opening.T), to = s || during(coast, 0, tall), out = clamp(opening.t / 1.5);
-        scenes[0] = { A: OPENING, B: coast, t, view: mixView(from.view, to.view, t), look: mixLook(from.look, to.look, t), plate: coast };
+        scenes[0] = { A: OPENING, B: next, t, view: mixView(from.view, to.view, t), look: mixLook(from.look, to.look, t), plate: next };
         reveal = [out * out * 90, -6 + out * 60];
       } else opening = null;
     }
@@ -169,10 +164,11 @@ function start(gl) {
     if (hit) { pointer.at = hit.at; pointer.run = over; if (tag.textContent !== hit.text) tag.textContent = hit.text; tag.style.transform = `translate(${Math.min(pointer.x + 16, vw - 150)}px, ${pointer.y - 34}px)`; }
     if (tag) tag.style.opacity = hit ? 1 : 0;
     let frame;
+    fit();
     scenes.forEach((s, i) => {
       const { top, end } = on.shown[i], light = [s.look.light[0] + pointer.lean + 5 * Math.sin(time * 0.16), s.look.light[1]];
       frame = {
-        a: field(s.A), b: field(s.B), t: s.t, view: s.view, look: { ...s.look, light }, time, dpr, sidereal: turned, quiet, reveal, clip: scenes.length > 1 ? [top, end] : null,
+        a: field(s.A), b: field(s.B), t: s.t, view: s.view, look: { ...s.look, light }, time, dpr: pace.dpr, sidereal: turned, quiet, reveal, clip: scenes.length > 1 ? [top, end] : null,
         flow: ((time * 0.16) % 5) * s.look.tide, glint: 0.6 + pointer.lean * 0.03 + Math.sin(time * 0.3) * 0.25,
         touch: pointer.lit > 0.01 && pointer.run === i ? [pointer.at, pointer.lit] : null,
       };
@@ -192,8 +188,8 @@ function start(gl) {
     if (asleep || document.hidden) return;
     const busy = opening || now - moved < 900;
     if (!busy && now - before < 30) { queued = requestAnimationFrame(loop); return; }      // at rest, half the frames are enough
-    if (before && busy) pace(now - before);
-    if (asleep) return;
+    const says = before && busy ? pace.after(now - before) : 'same';
+    if (says === 'hopeless' && !params.has('map')) { stop(); return; }
     before = now;
     try { draw(now); } catch (error) { console.warn('map:', error.message); stop(); return; }
     if (still ? scrollY + page.vh / 2 === place && e.compiled && now - moved > 700 : !awake(now)) { before = 0; return; }
@@ -202,19 +198,19 @@ function start(gl) {
   function wake() { moved = performance.now(); if (!queued && !asleep) queued = requestAnimationFrame(loop); }
   function stop() { if (stop.done) return; stop.done = asleep = true; worker.terminate(); if (tag) tag.style.opacity = 0; stills(box); }
   addEventListener('scroll', wake, { passive: true });
-  new ResizeObserver(() => { measure(box); fit(); wake(); }).observe(box);
+  new ResizeObserver(() => { measure(box); wake(); }).observe(box);
   new ResizeObserver(() => { measure(box); wake(); }).observe(document.body);
   document.addEventListener('visibilitychange', () => { last = before = performance.now(); wake(); });
   canvas.addEventListener('webglcontextlost', (ev) => { ev.preventDefault(); stop(); });
   document.fonts?.ready.then(() => { measure(box); wake(); });
 
-  measure(box); fit();
+  measure(box);
   if (opening) { land('name'); land('coast'); } else sheets().shown.forEach((run) => need(page.stops[at(place, run).a].plate));
   asleep = params.has('hold');    // for the tools: ?hold draws nothing until it is told to, and then exactly one frame
   window.__map = {
-    engraver: e, plates, page, state: () => ({ dpr, light, slow, opening: opening && { ...opening }, place, drawn, stopped: !!stop.done }),
+    engraver: e, plates, page, state: () => ({ dpr: pace.dpr, step: pace.step, slow: pace.slow, opening: opening && { ...opening }, place, drawn, stopped: !!stop.done }),
     ready: () => e.compiled && sheets().shown.every((run) => { const k = at(scrollY + page.vh / 2, run); return [k.a, k.b].every((i) => { const p = page.stops[i].plate; need(p); return ready(p) && (!p.look.stars || e.heavens); }); }),
-    paint: (seconds, begin) => { if (begin) opening = { ...begin }; else if (params.has('hold')) opening = null; measure(box); fit(); place = scrollY + page.vh / 2; time = seconds ?? time; last = moved = performance.now(); draw(last); },
+    paint: (seconds, begin) => { if (begin) opening = { ...begin }; else if (params.has('hold')) opening = null; measure(box); place = scrollY + page.vh / 2; time = seconds ?? time; last = moved = performance.now(); draw(last); },
   };
   wake();
 }

@@ -33,8 +33,9 @@ public/                 # everything the Worker serves
   styles.css            # two faces, two sheets (paper and night), the words that lie on the map
   site.js               # menu, services list, stages, place names, office hours, copy address
   map/
-    main.js             # joins the page to the map: what to draw, when, and how finely
+    main.js             # joins the page to the map: what to draw, and when
     page.js             # where the reader is, where the words are, the edges between paper and night
+    pace.js             # how finely it is drawn, by how well the machine keeps up
     atlas.js            # every landscape: how it is made, seen and inked. The file to change
     engraver.js         # the engine: makes landscapes, mixes two, draws them as lines
     shaders.js          # all the GLSL

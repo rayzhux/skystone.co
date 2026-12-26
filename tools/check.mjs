@@ -1,7 +1,7 @@
 // Functional checks for the site and its map, in a real browser. Run against the local build or the live site.
 //
 //   node tools/check.mjs [base-url] [part …]      e.g. node tools/check.mjs https://skystone.co
-//   parts: map words lowwords phonewords page links phone still pages       (all of them unless some are named)
+//   parts: pace map words lowwords phonewords page links phone still pages       (all of them unless some are named)
 //
 // On a machine without a graphics card set SOFTWARE_GL=1. Terms that must never appear on the page can be added, one
 // per line, to tools/banned.local.txt (not committed).
@@ -86,6 +86,33 @@ async function legible(label, options, count) {
 }
 
 const parts = {
+  // how finely the map is drawn, on machines that are only sums: the milliseconds a frame takes to draw, and the
+  // shortest wait between frames that the screen or the browser allows
+  async pace() {
+    const text = fs.readFileSync(new URL('../public/map/pace.js', import.meta.url), 'utf8'), { Pace } = await import(`data:text/javascript,${encodeURIComponent(text)}`), tick = 1000 / 60;
+    const run = (finest, seconds, cost, beat = tick) => {
+      const pace = new Pace(finest); let t = 0, less = 0, late = 0;
+      while (t < seconds * 1000) {
+        const wait = Math.max(beat, Math.ceil(cost(pace, t) / tick) * tick);
+        t += wait; if (pace.step) less += wait; if (t > (seconds - 5) * 1000) late = Math.max(late, wait);
+        if (pace.after(wait) === 'hopeless') return { stopped: t / 1000 };
+      }
+      return { dpr: pace.dpr, less: less / 1000, late };
+    };
+    const loading = run(2, 12, (p, t) => (t < 3000 && Math.floor(t / 50) % 4 === 0 ? 140 : 6));
+    ok(loading.dpr === 2 && !loading.less, 'hitches while the page loads leave the drawing as it is');
+    const held = run(2, 12, () => 6, 2 * tick);
+    ok(held.dpr === 2 && held.less < 1, `a browser that allows thirty frames a second gets the finest drawing (${held.less.toFixed(1)} s without it)`);
+    const busy = run(2, 20, (p, t) => (t < 4000 ? 55 : 6));
+    ok(busy.dpr === 2, `after a slow start the finest drawing comes back (${busy.less.toFixed(1)} s without it)`);
+    const weak = run(2, 60, (p) => 3 + 9 * p.dpr ** 2);
+    ok(weak.dpr >= 1 && weak.dpr < 2 && weak.late <= 2 * tick, `a weak graphics chip gets fewer points, and keeps up (${weak.dpr} for each pixel)`);
+    const old = run(1, 30, (p) => (p.loose ? 40 : 60));
+    ok(old.dpr === 1, 'an old machine keeps the map');
+    const none = run(2, 30, () => 300);
+    ok(none.stopped < 8, `a machine that cannot draw it is told so (after ${none.stopped?.toFixed(1)} s)`);
+  },
+
   // every landscape on the page is drawn, and the live loop runs through the opening to the coast
   async map() {
     const page = await open('/?hold');

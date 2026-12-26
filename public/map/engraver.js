@@ -20,7 +20,7 @@ export const colour = (c) => (typeof c === 'string' ? hex(c) : c);
 
 export class Engraver {
   constructor(gl, { size, mesh }) {
-    Object.assign(this, { gl, size, lands: {}, fields: {}, recipes: {}, last: null });
+    Object.assign(this, { gl, size, steps: mesh, grids: [], lands: {}, fields: {}, recipes: {}, last: null });
     this.programs = {
       field: program(gl, 'field', S.FULL_VS, S.FIELD_FS), mix: program(gl, 'mix', S.FULL_VS, S.MIX_FS),
       land: program(gl, 'land', S.LAND_VS, S.LAND_FS), sky: program(gl, 'sky', S.SKY_VS, S.SKY_FS),
@@ -33,7 +33,7 @@ export class Engraver {
     // what a landscape that needs no land is drawn over
     const flat = () => texture(gl, { size: 1, internal: gl.RG32F, format: gl.RG, type: gl.FLOAT, data: new Float32Array(2), filter: gl.NEAREST });
     this.flat = { heights: flat(), soft: flat() };
-    this.mesh = this.grid(mesh);
+    this.loosen(false);
     this.section = this.ribbons([Array.from({ length: 1201 }, (_, i) => [0, (i - 600) / 200, 1, 0.3])]);
   }
 
@@ -46,20 +46,16 @@ export class Engraver {
     for (let j = 0, k = 0; j < m; j++) for (let i = 0; i < m; i++) { at[k++] = all[i]; at[k++] = all[j]; }
     for (let j = 0, k = 0; j < m - 1; j++) for (let i = 0; i < m - 1; i++) { const a = j * m + i; index[k++] = a; index[k++] = a + 1; index[k++] = a + m; index[k++] = a + 1; index[k++] = a + m + 1; index[k++] = a + m; }
     const vao = gl.createVertexArray();
-    const points = gl.createBuffer(), corners = gl.createBuffer();
     gl.bindVertexArray(vao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, points); gl.bufferData(gl.ARRAY_BUFFER, at, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, at, gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, corners); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return { n, vao, count: index.length, buffers: [points, corners] };
+    return { vao, count: index.length };
   }
-  /** Half as many steps each way, for a machine that finds the full grid heavy. The lines stay as fine: only the land's outline is simpler. */
-  coarser() {
-    const { gl, mesh: { n, vao, buffers } } = this;
-    this.mesh = this.grid(n >> 1);
-    gl.deleteVertexArray(vao); buffers.forEach((b) => gl.deleteBuffer(b));
-  }
+  /** Half as many steps each way, for a machine that finds the full grid heavy, or the full grid again. The lines stay as
+      fine: only the land's outline is simpler. */
+  loosen(yes) { this.mesh = this.grids[+yes] ||= this.grid(this.steps >> +yes); }
 
   /** Whether the graphics driver has finished with the shaders; until then drawing would hold the page up. */
   get compiled() { return (this.linked ||= Object.values(this.programs).every((p) => p.done())); }
