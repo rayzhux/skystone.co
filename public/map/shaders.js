@@ -198,6 +198,7 @@ uniform float uCrowd;            // how dark crowded lines are allowed to become
 uniform vec2 uReveal;            // the opening: how many lines have been drawn, out to sea and up the land
 uniform vec4 uGold;              // its height in lines, its strength, its width, and the glint's bearing
 uniform vec3 uGoldInk, uGoldLit;
+uniform float uHold;             // 1 where the gold line runs clear of the words and keeps its strength beside them
 uniform float uStep, uSheet;     // cut the land into level sheets; the height of one
 uniform vec3 uSheetA, uSheetB;
 uniform float uPrint;            // finger marks: breaks and forks in the lines, and an uneven edge
@@ -328,13 +329,13 @@ void main() {
 
   // the one gold line
   if (uGold.y > 0.) {
-    float land = smoothstep(0., .6, uGold.x);
+    float land = smoothstep(0., .6, uGold.x), shy = hush * (1. - smoothstep(.8, 1., uHold));
     float d = land > .5 ? abs(up - uGold.x) / dup : abs(coast - min(uGold.x, 0.)) / dsh;
     vec2 across = land > .5 ? du / dup : ds / dsh;
-    float gold = cover(d, mix(uGold.z * (1. - haze * .45), wl, uPrint) * uDpr) * uGold.y * (1. - hush * .9) * kept;
+    float gold = cover(d, mix(uGold.z * (1. - haze * .45), wl, uPrint) * uDpr) * uGold.y * (1. - shy * .9) * kept;
     if (land > .5) gold *= 1. - sea;
     float glint = pow(abs(dot(across, vec2(cos(uGold.w), sin(uGold.w)))), 7.);
-    float halo = (1. - smoothstep(0., 5. * uDpr, d)) * uGold.y * (1. - hush) * .1 * (1. - uPrint) * kept;
+    float halo = (1. - smoothstep(0., 5. * uDpr, d)) * uGold.y * (1. - shy) * .1 * (1. - uPrint) * kept;
     col = mix(col, uGoldInk, halo);
     col = mix(col, mix(uGoldInk, uGoldLit, glint), clamp(gold, 0., 1.));
   }

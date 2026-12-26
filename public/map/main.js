@@ -33,13 +33,15 @@ function start(gl) {
   let short = true;                // whether the last frame had to do without something
   const worker = new Worker(new URL('land.js', here), { type: 'module' });
   worker.onmessage = ({ data }) => {
-    if (data.error) { console.warn('map:', data.name, data.error); return; }
+    if (data.error) { lost(data.name, data.error); return; }
     e.addLand(data.name, data); heights[data.name] = data; waiting[data.name]?.(); if (short) wake();
   };
   worker.onerror = () => stop();
+  /** Without its land a landscape cannot be drawn: the still pictures take over. */
+  const lost = (name, why) => { console.warn('map:', name, why); stop(); };
   const land = (name) => (asked[name] ||= fetch(file(name)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then(
     (bytes) => new Promise((done) => { waiting[name] = done; worker.postMessage({ name, file: bytes, size: e.size, raise: name === 'name' }, [bytes]); }),
-    (error) => console.warn('map:', name, error.message),
+    (error) => lost(name, error.message),
   ));
   const need = (plate) => {
     const l = FIELDS[plate.field].land;
@@ -62,18 +64,21 @@ function start(gl) {
     }));
   }
 
-  // ---- the size of the drawing: never coarser than the screen's own points, finer where the machine can keep up
-  let dpr = Math.min(devicePixelRatio || 1, 2), light = false, slow = 0, frames = 0;
+  // ---- the size of the drawing: never coarser than the screen's own points, finer where the machine can keep up, and
+  // no more than ten million pixels to begin with
+  let dpr = Math.max(1, Math.min(devicePixelRatio || 1, 2, Math.sqrt(1e7 / (page.vw * page.vh)))), light = false, gap = false, slow = 0, frames = 0;
   function fit() { const w = Math.round(page.vw * dpr), h = Math.round(page.vh * dpr); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } }
   /** Steps down when frames come late: fewer points, then a looser grid. A machine that still cannot keep up is given the
       still pictures. */
   function pace(ms) {
-    if (ms > 400) return;
-    frames++; slow = mix(slow, ms, frames < 8 ? 0.3 : 0.1);
-    if (frames < 14) return;
-    if (slow > 27 && dpr > 1) { dpr = Math.max(1, dpr - (slow > 45 ? 1 : 0.5)); frames = 0; slow = 0; fit(); }
-    else if (slow > 27 && dpr <= 1 && !light) { light = true; e.coarser(); frames = 0; slow = 0; }
-    else if (slow > 95 && light && frames > 34 && !params.has('map')) stop();
+    const long = ms > 400, first = long && !gap; gap = long;
+    if (first) return;                     // one long wait is the browser's own; two in a row are the drawing's
+    frames++; slow = mix(slow, Math.min(ms, 400), frames < 8 ? 0.3 : 0.1);
+    if (frames < 10 || slow < 27) return;
+    const hopeless = slow > 150 || (slow > 95 && light && frames > 30);
+    if (dpr > 1) { dpr = Math.max(1, dpr - (slow > 45 ? 1 : 0.5)); frames = slow = 0; fit(); }
+    else if (hopeless && !params.has('map')) stop();
+    else if (!light) { light = true; e.coarser(); frames = slow = 0; }
   }
 
   // ---- the opening: the name lies in the water, then re-forms as the coast
@@ -155,7 +160,7 @@ function start(gl) {
     }
     if (!e.compiled || scenes.some((s) => !s)) { short = true; return; }
     const quiet = words();
-    tones(on, scenes.map((s) => (s.plate.dark ? s.look.top : s.look.paper)), quiet);
+    tones(on, scenes.map((s) => (s.plate.dark ? s.look.top : s.look.paper)), quiet, opening && opening.T < 0.8);
     // the light leans a little towards the pointer, and drifts when nothing else moves
     pointer.lean = mix(still || pointer.x < 0 ? 0 : (pointer.x / vw - 0.5) * 26, pointer.lean, Math.exp(-dt * 2.4));
     if (now - clock > 20000) { clock = now; turned = sidereal(); }
@@ -191,7 +196,7 @@ function start(gl) {
     if (asleep) return;
     before = now;
     try { draw(now); } catch (error) { console.warn('map:', error.message); stop(); return; }
-    if (still ? scrollY + page.vh / 2 === place && e.compiled && now - moved > 200 : !awake(now)) { before = 0; return; }
+    if (still ? scrollY + page.vh / 2 === place && e.compiled && now - moved > 700 : !awake(now)) { before = 0; return; }
     queued = requestAnimationFrame(loop);
   }
   function wake() { moved = performance.now(); if (!queued && !asleep) queued = requestAnimationFrame(loop); }

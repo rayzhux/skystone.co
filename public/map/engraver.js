@@ -179,7 +179,7 @@ export class Engraver {
       uSpacing: [A.shore || 0, B.shore || 0], uTile: [A.tile ? 1 : 0, B.tile ? 1 : 0], uRepeat: mix(A.repeat || 0, B.repeat || 0, clamp(f.t)), uFade: L.fade,
       uLines1: L.lines, uFlow: f.flow || 0, uSwell: L.swell, uPaper: c('paper'), uGround: L.ground ? c('ground') : c('paper'), uInkA: c('inkA'), uInkB: c('inkB'), uInkC: c('inkC'), uShade: c('shade'), uGlow: c('glow'),
       uWater: c('water'), uWaterInk: c('waterInk'), uFar: far, uInkAt: L.inkAt, uHaze: L.haze, uReveal: f.reveal || [999, 999], uTouch: f.touch || [0, 0], uCrowd: L.crowd,
-      uGold: [L.gold[0], L.gold[1], L.gold[2], f.glint || 0.6], uGoldInk: c('goldInk'), uGoldLit: c('goldLit'), uGleam: [Math.sin(L.sun[0] * RAD), Math.cos(L.sun[0] * RAD), L.gleam[0], L.gleam[1]],
+      uGold: [L.gold[0], L.gold[1], L.gold[2], f.glint || 0.6], uGoldInk: c('goldInk'), uGoldLit: c('goldLit'), uHold: L.hold, uGleam: [Math.sin(L.sun[0] * RAD), Math.cos(L.sun[0] * RAD), L.gleam[0], L.gleam[1]],
       uStep: L.step, uSheet: L.sheet, uSheetA: c('sheetA'), uSheetB: c('sheetB'), uPrint: L.print, uForks: FORKS,
     });
     gl.bindVertexArray(this.mesh.vao);

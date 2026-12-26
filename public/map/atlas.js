@@ -32,7 +32,7 @@ const BASE = {
   light: [320, 38],
   // lines
   lines: 1, crowd: 0.5, weight: [0.42, 1.7], tone: [0.2, 0.75, 2.2, 0.8], inkAt: [5, 0.5, 0.25], swell: 0.3, wave: 0, tide: 1,
-  haze: [1.9, 5.2], fade: [0, 0, 0, 0], gold: [0, 1, 2.2], step: 0, sheet: 0.0175, print: 0, part: [0, 1],
+  haze: [1.9, 5.2], fade: [0, 0, 0, 0], gold: [0, 1, 2.2], hold: 0, step: 0, sheet: 0.0175, print: 0, part: [0, 1],
   // sky
   skyHeight: 0.6, sun: [0, 8, 0], rings: [150, 0, 1.1, 0.03], stars: 0, trail: 0, trails: 1, figures: 0,
   // the sun's path on the water: how wide, how strong
@@ -57,7 +57,7 @@ export const PLATES = [
     look: COAST },
   // the shore pulled straight
   { id: 'calm', field: 'calm', dark: false,
-    view: V(0, 0, 0, 2.4, 180, 78, 32, 0, 0), look: { paper: '#f2f7f7', far: '#f2f7f7', mid: '#f2f7f7', top: '#f2f7f7', water: '#a9d9e3', waterInk: '#115f8d', lines: 0.55, swell: 0.12 } },
+    view: V(0, 0, 0, 2.4, 180, 78, 32, 0, 0), look: { hold: 1, paper: '#f2f7f7', far: '#f2f7f7', mid: '#f2f7f7', top: '#f2f7f7', water: '#a9d9e3', waterInk: '#115f8d', lines: 0.55, swell: 0.12 } },
   // open water with nothing on it, for the page that is not there: the words are the island
   { id: 'lost', still: 'calm', field: 'lost', dark: false,
     view: V(0, 0, 0, 2.4, 180, 78, 32, 0, 0), look: { paper: '#f2f7f7', far: '#f2f7f7', mid: '#f2f7f7', top: '#f2f7f7', water: '#a9d9e3', waterInk: '#115f8d', lines: 0.95, swell: 0.3, gold: [0, 0, 2], part: [13, 1.2], fade: [0, 0, 0, 0] } },

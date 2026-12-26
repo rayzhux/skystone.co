@@ -173,6 +173,13 @@ const parts = {
 
   // reduced motion, no WebGL, no JavaScript
   async still() {
+    // every frame is held up for a fifth of a second
+    const slow = await open('/robots.txt', { viewport: { width: 900, height: 560 } });
+    await slow.addInitScript(() => { const next = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => next((t) => { const until = performance.now() + 200; while (performance.now() < until); f(t); }); });
+    await slow.goto(BASE, { waitUntil: 'load' });
+    const gave = await slow.waitForFunction(() => document.documentElement.classList.contains('has-stills'), null, { timeout: 25000 }).then(() => true, () => false);
+    ok(gave, 'a machine too slow for the map is given the pictures');
+    await slow.context().close();
     const calm = await open('/?map', { viewport: { width: 900, height: 560 }, reducedMotion: 'reduce' });
     await calm.waitForFunction(() => window.__map.state().drawn > 0, null, { timeout: 60000 });
     await calm.waitForTimeout(2500);

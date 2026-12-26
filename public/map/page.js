@@ -74,8 +74,8 @@ function tone(el, dark) { if (!el || now.get(el) === dark) return; now.set(el, d
 let strip = '', cut = '';
 
 /** Gives the menu, the key and the place name the tone of the sheet they are over. `colours` are the sheets' own at the
-    top of the screen; the place name adds its own box to `boxes` when it is showing. */
-export function tones({ shown, edges }, colours, boxes) {
+    top of the screen; the place name adds its own box to `boxes` when it is showing. `early`: the place is not there yet. */
+export function tones({ shown, edges }, colours, boxes, early = false) {
   const line = page.bar, under = shown.findIndex((r) => r.end > line), i = under < 0 ? shown.length - 1 : under;
   let c = colours[i], dark = shown[i].dark;
   for (const e of edges) { const m = covered(e, line); if (m > 0) c = c.map((v, k) => mix(v, e.ink[k], m)); if (m > 0.5) dark = e.dark; }
@@ -86,7 +86,7 @@ export function tones({ shown, edges }, colours, boxes) {
   // passes between the two, and wherever the page's own words need the room
   if (place) {
     const { vh } = page, r = place.getBoundingClientRect(), crossed = edges.some((e) => e.y > vh * 0.5 - 20 && e.y < vh + e.above);
-    const away = crossed || boxes.some((b) => b[1] < r.bottom + 6 && b[3] > r.top - 6 && b[0] < r.right && b[2] > r.left);
+    const away = early || crossed || boxes.some((b) => b[1] < r.bottom + 6 && b[3] > r.top - 6 && b[0] < r.right && b[2] > r.left);
     place.classList.toggle('is-cut', away);
     tone(place, shown.at(-1).dark);
     if (!away && place.classList.contains('is-in')) boxes.push([r.left - 8, r.top - 6, r.right + 8, r.bottom + 6, 24, 0]);

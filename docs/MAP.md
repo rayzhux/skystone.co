@@ -83,7 +83,7 @@ keeps a bright horizon above the words.
 | `inkA`, `inkB`, `inkC`, `waterInk` | The inks, from the foot of the land to the top, and at sea |
 | `shade`, `glow` | What the paper turns to in shadow and in light |
 | `far`, `mid`, `top`, `below` | The sky from the horizon up, and under it |
-| `goldInk`, `goldLit`, `gold` | The gold line: its two tones; at which count it runs, its strength, its width |
+| `goldInk`, `goldLit`, `gold`, `hold` | The gold line: its two tones; at which count it runs, its strength, its width; and whether it keeps its strength beside words, for a line that is clear of them |
 | `light` | Bearing and height of the light |
 | `lines`, `weight`, `tone`, `crowd` | Strength of all lines; thinnest and thickest; how level ground, shade and hollows darken them; how dark crowded lines may become |
 | `haze`, `fade` | The distances over which the land pales; a place, and the distances from it over which it ends |
@@ -132,7 +132,7 @@ and the place name take the tone of whatever is behind them.
 - **No JavaScript:** the words on paper and night, with a picture of the coast at the top.
 - **Reduced motion:** no opening and no drifting. The map changes only when the reader scrolls, and holds still
   otherwise.
-- **Lost graphics context:** the pictures take over.
+- **Lost graphics context, or a terrain file that will not load:** the pictures take over.
 - **Data saver:** landscapes are fetched only when they are reached.
 
 ## Tools

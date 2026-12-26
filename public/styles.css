@@ -64,6 +64,7 @@ img { display: block; max-width: 100%; height: auto; }
 ::selection { background: var(--gold); color: #0b2342; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; border-radius: 2px; }
 
+.whole { white-space: nowrap; }       /* a word that is not to be broken at its hyphen */
 .sr-only { position: absolute !important; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .skip { position: fixed; left: 12px; top: -80px; z-index: 100; padding: 12px 16px; background: var(--btn); color: var(--btn-text); text-decoration: none; }
 .skip:focus { top: 12px; }
