@@ -9,15 +9,17 @@ in vec3 aPos; uniform vec4 uAt; out vec3 vP;
 void main(){ vP=aPos; gl_Position=uVP*vec4(uAt.xy+aPos.xy*uAt.z,aPos.z*uAt.z,1.); }`;
 const FS = /* glsl */`
 ${VIEW}${FILM}${RIPPLE}
-in vec3 vP; out vec4 o; uniform vec4 uAt; uniform sampler2D uMirrorImage; uniform vec2 uSize;
+in vec3 vP; out vec4 o; uniform vec4 uAt; uniform sampler2D uMirrorImage; uniform vec2 uSize; uniform float uEdge;
 void main(){
   vec3 eye=vec3((uEye.xy-uAt.xy)/uAt.z,uEye.z/uAt.z), d=vP-eye; float L=length(d); d/=L;
-  float calm=smoothstep(5200.,1500.,L); vec2 g=ripple(vP.xz,uTime).xy*.030*mix(.35,1.,calm);
-  // a slope of g tips the mirror by twice as much; near the reader that moves the image further
-  vec2 uv=gl_FragCoord.xy/uSize, off=vec2(g.x*.55,g.y*.9)*vec2(1.,-1.)*(uEye.z/uAt.z)/L*.42;
-  vec3 r=texture(uMirrorImage,uv+off).rgb; float c=clamp(-d.y-g.y*.6,0.02,1.), f=.10+.90*pow(1.-c,4.6);
-  vec3 deep=pow(film((uSkyC*.42+uGndC*.35+uSunC*.05)*vec3(.16,.27,.29)),vec3(2.2)); r=pow(r,vec3(2.2));
-  o=vec4(pow(mix(deep,r,f),vec3(1./2.2))+(hash12(gl_FragCoord.xy)-.5)/255.,1.);
+  // ripples too small to be seen from here no longer bend the picture, they smear it, always towards the reader
+  vec2 q=vP.xz, foot=vec2(length(vec2(dFdx(q.x),dFdy(q.x))),length(vec2(dFdx(q.y),dFdy(q.y)))); vec3 seen=ripple3(q,uTime,max(foot.x,foot.y));
+  vec2 g=seen.xy*.017, uv=gl_FragCoord.xy/uSize; float lever=(uEye.z/uAt.z)/L;
+  vec2 off=vec2(g.x*.5,-g.y)*lever; float smear=(.0035+.010*seen.z)*lever; vec3 r=vec3(0.); float sum=0.;
+  for(int i=-3;i<=3;i++){ float k=float(i)/3., w=exp(-k*k*1.8); vec2 at=uv+off+vec2(0.,k*smear); at.y=min(at.y,uEdge); vec3 c=texture(uMirrorImage,at).rgb; r+=c*c*w; sum+=w; }
+  r/=sum; float c=clamp(-d.y-g.y*.8,.02,1.), f=.42+.56*pow(1.-c,2.2);
+  vec3 deep=film((uSkyC*.42+uGndC*.35+uSunC*.05)*vec3(.11,.14,.145)); deep*=deep;
+  o=vec4(sqrt(mix(deep,r,f))+(hash12(gl_FragCoord.xy)-.5)/255.,1.);
 }`;
 
 export function makeWater(gl) {
@@ -35,10 +37,11 @@ export function makeWater(gl) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, w, h); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       paint();
     },
-    draw(frame, r) {
-      const y = -r.room.d.water, W = r.room.w;
-      body ||= mesh(gl, { pos: Float32Array.from([0, y, -.5, W, y, -.5, W, y, -2320, 0, y, -2320]), idx: [0, 1, 2, 0, 2, 3] });
+    draw(frame, r, edge) {
+      const y = -r.room.d.water, [x0, x1, z1, z0] = r.room.d.pool;
+      body ||= mesh(gl, { pos: Float32Array.from([x0, y, z1, x1, y, z1, x1, y, z0, x0, y, z0]), idx: [0, 1, 2, 0, 2, 3] });
       const u = prog.use(); frame.uniforms(u); gl.uniform4f(u.uAt, r.box[0], -r.box[1], r.s, 0); bind(gl, 3, img, u.uMirrorImage); gl.uniform2f(u.uSize, gl.canvas.width, gl.canvas.height);
+      gl.uniform1f(u.uEdge, edge);
       body.draw();
     },
   };

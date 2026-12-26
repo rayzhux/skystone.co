@@ -230,7 +230,7 @@ def settle(img, v):
 
 
 # ---------------------------------------------------------------- lettering
-def letters(font, text, size, track=0.0, flat=12):
+def letters(font, text, size, track=0.0, flat=9):
     """Outlines of each letter as shapes, y down, baseline at 0, starting at x = 0."""
     from fontTools.ttLib import TTFont
     from fontTools.pens.recordingPen import DecomposingRecordingPen

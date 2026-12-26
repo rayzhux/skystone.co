@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="no-js">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
   <title>Skystone Partners — Investment Advisory &amp; Management Consulting · Dubai</title>
   <meta name="description" content="Skystone Partners is an advisory firm in Dubai: investment advisory, management consulting and programme management — from the first question to delivery." />
-  <meta name="theme-color" content="#0B0C10" />
+  <meta name="theme-color" content="#E9DCC6" />
   <link rel="canonical" href="https://skystone.co/" />
 
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
@@ -16,31 +16,34 @@
   <meta property="og:title" content="Skystone Partners — Investment Advisory &amp; Management Consulting · Dubai" />
   <meta property="og:description" content="Clear advice, carried through. Investment advisory, management consulting and programme management from Dubai." />
   <meta property="og:url" content="https://skystone.co/" />
-  <meta property="og:image" content="https://skystone.co/film/og.jpg" />
+  <meta property="og:image" content="https://skystone.co/light/og.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="The Skystone wordmark over a thin horizon of warm light, a single sun at its centre" />
+  <meta property="og:image:alt" content="The name Skystone in a wall of pale stone: Sky is cut through to blue sky, stone stands out and throws a long morning shadow" />
   <meta property="og:locale" content="en_US" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Skystone Partners — Investment Advisory &amp; Management Consulting · Dubai" />
   <meta name="twitter:description" content="Clear advice, carried through. Advisory from Dubai." />
-  <meta name="twitter:image" content="https://skystone.co/film/og.jpg" />
+  <meta name="twitter:image" content="https://skystone.co/light/og.jpg" />
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400..600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Hedvig+Letters+Serif:opsz@12..24&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/styles.css" />
-  <link rel="modulepreload" href="/film/main.js" />
-  <link rel="modulepreload" href="/film/film.js" />
-  <link rel="modulepreload" href="/film/director.js" />
-  <link rel="modulepreload" href="/film/overlay.js" />
-  <link rel="modulepreload" href="/film/math.js" />
-  <link rel="modulepreload" href="/film/gl.js" />
-  <link rel="modulepreload" href="/film/field.js" />
-  <link rel="modulepreload" href="/film/backdrop.js" />
-  <link rel="modulepreload" href="/film/lines.js" />
-  <link rel="modulepreload" href="/film/post.js" />
-  <script>document.documentElement.classList.add('js');</script>
+  <link rel="modulepreload" href="/building/main.js" />
+  <link rel="modulepreload" href="/building/gl.js" />
+  <link rel="modulepreload" href="/building/glsl.js" />
+  <link rel="modulepreload" href="/building/sun.js" />
+  <link rel="modulepreload" href="/building/stone.js" />
+  <link rel="modulepreload" href="/building/room.js" />
+  <link rel="modulepreload" href="/building/lights.js" />
+  <link rel="modulepreload" href="/building/wall.js" />
+  <link rel="modulepreload" href="/building/water.js" />
+  <link rel="modulepreload" href="/building/carve.js" />
+  <link rel="modulepreload" href="/building/dial.js" />
+  <link rel="modulepreload" href="/building/shapes.js" />
+  <link rel="modulepreload" href="/building/distance.js" />
+  <script>document.documentElement.classList.replace('no-js','js');</script>
 
   <script type="application/ld+json">
   {
@@ -50,7 +53,7 @@
     "legalName": "Skystone Partners L.L.C-FZ",
     "url": "https://skystone.co",
     "logo": "https://skystone.co/favicon.svg",
-    "image": "https://skystone.co/film/og.jpg",
+    "image": "https://skystone.co/light/og.jpg",
     "description": "Advisory firm in Dubai: investment advisory, management consulting, programme management, and implementation oversight.",
     "foundingDate": "2024",
     "address": {
@@ -73,6 +76,9 @@
 <body>
 <a class="skip" href="#practice">Skip to content</a>
 
+<!-- The building: one canvas behind the page draws the wall, the rooms in it and the light on both -->
+<canvas class="building" aria-hidden="true"></canvas>
+
 <!-- =============== NAV =============== -->
 <header class="nav" data-nav>
   <a href="#top" class="wordmark" aria-label="Skystone Partners, back to top">
@@ -87,182 +93,137 @@
   </nav>
   <a class="nav-cta" href="#contact">Begin a conversation <span aria-hidden="true">→</span></a>
   <button class="nav-menu" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+  <span class="nav-sun" aria-hidden="true"></span>
 </header>
 
 <main id="top">
 
-<!-- =============== THE FILM =============== -->
-<div class="stage">
-  <section class="hero" aria-labelledby="hero-title">
-    <div class="film" id="film">
-      <noscript><img class="film-poster is-static" src="/film/poster.jpg" alt="" width="1920" height="1080" /></noscript>
-      <canvas class="film-canvas" aria-hidden="true"></canvas>
-      <div class="film-overlay" aria-hidden="true"></div>
-      <div class="film-veil" aria-hidden="true"></div>
-    </div>
+<!-- =============== THE NAME, AND WHAT THE FIRM DOES =============== -->
+<section class="hero" aria-labelledby="hero-title">
+  <p class="eyebrow">Skystone Partners · Dubai</p>
+  <div data-wall-top></div>
+  <div class="name name-wide" data-room="name" data-hold></div>
+  <div class="name name-tall" data-room="name-tall" data-hold></div>
+  <div class="offer wrap" data-cast>
+    <h1 id="hero-title" class="hero-title" data-carve>Investment advisory and management consulting — <em>from the first question to delivery.</em></h1>
+    <a class="stone-btn stone-btn-sun" href="#contact" data-block="15" data-stone="sun"><span data-label>Begin a conversation <span aria-hidden="true">→</span></span></a>
+  </div>
+</section>
 
-    <div class="hero-lockup">
-      <p class="eyebrow">Skystone Partners · Dubai</p>
-      <h1 id="hero-title" class="hero-title">Investment advisory and management consulting — <em>from the first question to delivery.</em></h1>
-    </div>
+<div class="hall" data-room="hall" data-focus=".47 1" data-sun="8.55"></div>
 
-    <div class="player" role="group" aria-label="Brand film" hidden>
-      <button class="pl-btn pl-play" type="button" aria-label="Pause film" data-play>
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path class="i-pause" d="M4 3h3v10H4zM9 3h3v10H9z"/><path class="i-play" d="M4 2.5v11l9-5.5z"/></svg>
-      </button>
-      <button class="pl-btn pl-sound" type="button" aria-pressed="false" data-sound>
-        <span class="pl-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
-        <span class="pl-sound-label">Sound off</span>
-      </button>
-      <div class="pl-readout" aria-hidden="true">
-        <span class="pl-chapter" data-chapter>Horizon</span>
-      </div>
-      <div class="pl-track" role="slider" tabindex="0" aria-label="Film position" aria-valuemin="0" aria-valuemax="15" aria-valuenow="0" aria-valuetext="0 seconds, Horizon" data-track>
-        <div class="pl-chapters" data-chapters></div>
-        <div class="pl-fill" data-fill></div>
-        <div class="pl-head" data-head></div>
-      </div>
-      <div class="pl-time" aria-hidden="true"><span data-now>0:00</span><span class="pl-dur"> / 0:15</span></div>
-    </div>
-
-    <p class="sr-only" id="film-description">
-      A fifteen-second film in light. A single point ignites and draws a horizon. Then one abstract form for each discipline: a golden spiral that turns faster at its heart, for Investment Advisory; turbulent light combed into parallel strands, for Management Consulting; seven orbits that fall into one plane, for Programme Management; a lattice that locks together as a scan passes through it, for Implementation and Oversight; and a field of noise that settles until a single signal runs through it, for Strategic Insights. Everything gathers back into the point, the horizon returns, and the name appears: Skystone.
-    </p>
-  </section>
-
-  <!-- =============== 01 PRACTICE =============== -->
-  <section id="practice" class="practice" aria-labelledby="practice-title">
-    <div class="wrap">
-      <p class="kicker"><span class="kicker-n">01</span> The practice</p>
-      <h2 id="practice-title" class="display reveal">Clear advice. <em>Carried through.</em></h2>
-      <p class="lede reveal">Skystone Partners is an advisory firm based in Dubai. We help principals, family offices and organisations make important investment and management decisions, and we stay involved until they are delivered.</p>
-      <div class="practice-cols reveal">
+<!-- =============== PRACTICE =============== -->
+<section id="practice" class="practice" aria-labelledby="practice-title">
+  <div class="wrap">
+    <h2 id="practice-title" class="display display-large" data-carve>Clear advice. <em>Carried through.</em></h2>
+    <div class="practice-text">
+      <p class="lede">Skystone Partners is an advisory firm based in Dubai. We help principals, family offices and organisations make important investment and management decisions, and we stay involved until they are delivered.</p>
+      <div class="practice-cols">
         <p>We work in small, senior teams. Every engagement starts with one conversation and a written view of the opportunity, the options and the risks. It ends when the work is done, not when the report is filed.</p>
         <p>The work is retained, private and selective. Clients deal with the same people from the first meeting to the last, and every recommendation comes with a plan to carry it out.</p>
       </div>
-
-      <dl class="facts">
-        <div class="fact reveal"><dt>Based in the U.A.E.</dt><dd>Dubai</dd></div>
-        <div class="fact reveal"><dt>Established</dt><dd>2024</dd></div>
-        <div class="fact reveal"><dt>Stages, first meeting to delivery</dt><dd>4</dd></div>
-        <div class="fact reveal"><dt>Business days to reply</dt><dd>2</dd></div>
-      </dl>
     </div>
-  </section>
-</div>
+  </div>
+  <div class="facts-wall" data-cast data-sun="8.95">
+    <dl class="facts wrap">
+      <div class="fact"><i class="fin" data-block="34" aria-hidden="true"></i><dt>Based in the U.A.E.</dt><dd data-carve>Dubai</dd></div>
+      <div class="fact"><i class="fin" data-block="34" aria-hidden="true"></i><dt>Established</dt><dd data-carve>2024</dd></div>
+      <div class="fact"><i class="fin" data-block="34" aria-hidden="true"></i><dt>Stages, first meeting to delivery</dt><dd data-carve>4</dd></div>
+      <div class="fact"><i class="fin" data-block="34" aria-hidden="true"></i><dt>Business days to reply</dt><dd data-carve>2</dd></div>
+    </dl>
+  </div>
+</section>
 
-<!-- =============== 02 SERVICES =============== -->
+<!-- =============== SERVICES =============== -->
 <section id="services" class="services" aria-labelledby="services-title">
   <div class="wrap">
-    <p class="kicker kicker-dark"><span class="kicker-n">02</span> Services</p>
-    <h2 id="services-title" class="display reveal">Five disciplines. <em>One standard.</em></h2>
-    <ol class="svc-grid">
-      <li class="svc reveal">
-        <button class="svc-still" type="button" data-seek="1.5" aria-label="Watch the Investment Advisory chapter of the film">
-          <img src="/stills/investment-advisory.webp" alt="" width="960" height="600" loading="lazy" decoding="async" />
-        </button>
-        <span class="svc-n">01</span>
+    <h2 id="services-title" class="display" data-carve>Five disciplines. <em>One standard.</em></h2>
+    <ol class="doors" data-sun="9.05@-.45 9.45@.45">
+      <li class="door"><div class="room" data-room="disc"></div><div class="door-text">
         <h3>Investment Advisory</h3>
         <p>Underwriting, structuring and sourcing. Hold-period analysis and capital-deployment strategy, benchmarked to your horizon.</p>
-      </li>
-      <li class="svc reveal">
-        <button class="svc-still" type="button" data-seek="3.5" aria-label="Watch the Management Consulting chapter of the film">
-          <img src="/stills/management-consulting.webp" alt="" width="960" height="600" loading="lazy" decoding="async" />
-        </button>
-        <span class="svc-n">02</span>
+      </div></li>
+      <li class="door"><div class="room" data-room="order"></div><div class="door-text">
         <h3>Management Consulting</h3>
         <p>Strategy, operating-model and organisation reviews, with practical recommendations your team can act on.</p>
-      </li>
-      <li class="svc reveal">
-        <button class="svc-still" type="button" data-seek="5.5" aria-label="Watch the Programme Management chapter of the film">
-          <img src="/stills/programme-management.webp" alt="" width="960" height="600" loading="lazy" decoding="async" />
-        </button>
-        <span class="svc-n">03</span>
+      </div></li>
+      <li class="door"><div class="room" data-room="arches"></div><div class="door-text">
         <h3>Programme Management</h3>
         <p>Advising on and running programmes, networks and partnerships: coordination, reporting and follow-through.</p>
-      </li>
-      <li class="svc reveal">
-        <button class="svc-still" type="button" data-seek="7.5" aria-label="Watch the Implementation &amp; Oversight chapter of the film">
-          <img src="/stills/implementation-oversight.webp" alt="" width="960" height="600" loading="lazy" decoding="async" />
-        </button>
-        <span class="svc-n">04</span>
+      </div></li>
+      <li class="door"><div class="room" data-room="stair"></div><div class="door-text">
         <h3>Implementation &amp; Oversight</h3>
         <p>From first agreement through delivery: we manage counterparties and advisers so commitments are met as specified.</p>
-      </li>
-      <li class="svc reveal">
-        <button class="svc-still" type="button" data-seek="9.5" aria-label="Watch the Strategic Insights chapter of the film">
-          <img src="/stills/strategic-insights.webp" alt="" width="960" height="600" loading="lazy" decoding="async" />
-        </button>
-        <span class="svc-n">05</span>
+      </div></li>
+      <li class="door"><div class="room" data-room="blade"></div><div class="door-text">
         <h3>Strategic Insights</h3>
         <p>Research, position papers and briefings, written for the people who have to decide.</p>
+      </div></li>
+    </ol>
+  </div>
+</section>
+
+<!-- =============== PROCESS: a sundial, and the four hours of the work =============== -->
+<section id="process" class="process" aria-labelledby="process-title">
+  <div class="wrap">
+    <h2 id="process-title" class="display" data-carve>Four stages, <em>over long horizons.</em></h2>
+  </div>
+  <div class="dial" data-dial data-sun="9.4@-.28 14.6@.24">
+    <ol class="stages">
+      <li class="stage" data-stage="0">
+        <span class="stage-n" aria-hidden="true" data-hour data-carve>1</span>
+        <h3><span class="sr-only">Stage one: </span>Initial Consultation</h3>
+        <p>A single 90-minute meeting at our office or yours. No charge, no obligation.</p>
+      </li>
+      <li class="stage" data-stage="1">
+        <span class="stage-n" aria-hidden="true" data-hour data-carve>2</span>
+        <h3><span class="sr-only">Stage two: </span>Position Paper</h3>
+        <p>A written brief: the opportunity, the options, the risks and a clear recommendation.</p>
+      </li>
+      <li class="stage" data-stage="2">
+        <span class="stage-n" aria-hidden="true" data-hour data-carve>3</span>
+        <h3><span class="sr-only">Stage three: </span>Diligence &amp; Engagement</h3>
+        <p>Counterparties engaged, terms negotiated and scope agreed, with the right partners brought in early.</p>
+      </li>
+      <li class="stage" data-stage="3">
+        <span class="stage-n" aria-hidden="true" data-hour data-carve>4</span>
+        <h3><span class="sr-only">Stage four: </span>Implementation &amp; Oversight</h3>
+        <p>Hands-on support, monthly reports and quarterly reviews, through delivery and beyond.</p>
       </li>
     </ol>
   </div>
 </section>
 
-<!-- =============== 03 PROCESS =============== -->
-<section id="process" class="process" aria-labelledby="process-title" data-process>
-  <div class="wrap">
-    <p class="kicker"><span class="kicker-n">03</span> Process</p>
-    <h2 id="process-title" class="display reveal">Four stages, <em>over long horizons.</em></h2>
-    <div class="timeline">
-      <div class="tl-rail" aria-hidden="true"><div class="tl-fill"></div><div class="tl-head"></div></div>
-      <ol class="tl-stages">
-        <li class="tl-stage">
-          <span class="tl-n" aria-hidden="true">1</span>
-          <h3><span class="sr-only">Stage one: </span>Initial Consultation</h3>
-          <p>A single 90-minute meeting at our office or yours. No charge, no obligation.</p>
-        </li>
-        <li class="tl-stage">
-          <span class="tl-n" aria-hidden="true">2</span>
-          <h3><span class="sr-only">Stage two: </span>Position Paper</h3>
-          <p>A written brief: the opportunity, the options, the risks and a clear recommendation.</p>
-        </li>
-        <li class="tl-stage">
-          <span class="tl-n" aria-hidden="true">3</span>
-          <h3><span class="sr-only">Stage three: </span>Diligence &amp; Engagement</h3>
-          <p>Counterparties engaged, terms negotiated and scope agreed, with the right partners brought in early.</p>
-        </li>
-        <li class="tl-stage">
-          <span class="tl-n" aria-hidden="true">4</span>
-          <h3><span class="sr-only">Stage four: </span>Implementation &amp; Oversight</h3>
-          <p>Hands-on support, monthly reports and quarterly reviews, through delivery and beyond.</p>
-        </li>
-      </ol>
-    </div>
-  </div>
-</section>
-
-<!-- =============== 04 CLIENTS =============== -->
+<!-- =============== CLIENTS =============== -->
 <section id="clients" class="clients" aria-labelledby="clients-title">
   <div class="wrap">
-    <p class="kicker kicker-dark"><span class="kicker-n">04</span> Clients</p>
-    <h2 id="clients-title" class="display reveal">Who we work <em>with.</em></h2>
-    <ul class="client-list">
-      <li class="reveal"><h3>Principals &amp; family offices</h3><p>Investment decisions, structures and the advisers around them.</p></li>
-      <li class="reveal"><h3>Companies &amp; groups</h3><p>Strategy, operating models and the programmes that deliver them.</p></li>
-      <li class="reveal"><h3>Institutions &amp; programmes</h3><p>Advisory, coordination and stakeholder management.</p></li>
-      <li class="reveal"><h3>International investors</h3><p>Entering and operating in the U.A.E. and the wider Gulf.</p></li>
-    </ul>
+    <h2 id="clients-title" class="display display-large" data-carve>Who we work <em>with.</em></h2>
   </div>
+  <div class="terrace terrace-all" data-room="stones" data-sun="15.2@-.4 15.9@.4"></div>
+  <ul class="client-list">
+    <li class="terrace terrace-half" data-room="stones" data-focus=".06 .8" data-sun="15.2" aria-hidden="true"></li>
+    <li class="client"><h3>Principals &amp; family offices</h3><p>Investment decisions, structures and the advisers around them.</p></li>
+    <li class="client"><h3>Companies &amp; groups</h3><p>Strategy, operating models and the programmes that deliver them.</p></li>
+    <li class="terrace terrace-half" data-room="stones" data-focus=".98 .8" data-sun="15.8" aria-hidden="true"></li>
+    <li class="client"><h3>Institutions &amp; programmes</h3><p>Advisory, coordination and stakeholder management.</p></li>
+    <li class="client"><h3>International investors</h3><p>Entering and operating in the U.A.E. and the wider Gulf.</p></li>
+  </ul>
 </section>
 
-<!-- =============== 05 CONTACT =============== -->
+<!-- =============== CONTACT =============== -->
 <section id="contact" class="contact" aria-labelledby="contact-title">
-  <div class="contact-plate" aria-hidden="true">
-    <img src="/stills/horizon.webp" alt="" width="2400" height="1350" loading="lazy" decoding="async" />
-  </div>
-  <div class="wrap contact-wrap">
-    <p class="kicker kicker-dark"><span class="kicker-n">05</span> Contact</p>
-    <h2 id="contact-title" class="contact-title reveal">Start with <em>an email.</em></h2>
-    <p class="contact-lede reveal">Tell us what you’re working on. Introductions are welcome; a short note works too. We reply within two business days.</p>
-    <div class="contact-actions reveal">
-      <a class="btn-sun" href="mailto:contact@skystone.co">contact@skystone.co <span aria-hidden="true">→</span></a>
-      <button class="btn-ghost" type="button" data-copy="contact@skystone.co">Copy address</button>
+  <div class="contact-wall wrap" data-cast data-sun="16.5">
+    <h2 id="contact-title" class="display display-large" data-carve>Start with <em>an email.</em></h2>
+    <p class="lede contact-lede">Tell us what you’re working on. Introductions are welcome; a short note works too. We reply within two business days.</p>
+    <div class="contact-actions">
+      <a class="stone-btn stone-btn-sun" href="mailto:contact@skystone.co" data-block="15" data-stone="sun"><span data-label>contact@skystone.co <span aria-hidden="true">→</span></span></a>
+      <button class="stone-btn" type="button" data-copy="contact@skystone.co" data-block="15" data-stone="fine"><span data-label>Copy address</span></button>
       <span class="copy-status" role="status" aria-live="polite"></span>
     </div>
-    <dl class="contact-details">
+  </div>
+  <div class="court" data-room="court" data-focus=".5 1" data-sun="17"></div>
+  <div class="ground" data-dark data-sun="17.2">
+    <dl class="contact-details wrap">
       <div><dt>Office</dt><dd>Meydan Grandstand, 6th floor<br />Nad Al Sheba, Dubai, U.A.E.</dd></div>
       <div><dt>Hours</dt><dd>Sun–Thu · 09:00–18:00 GST<br /><span class="office-status" data-office>&nbsp;</span></dd></div>
       <div><dt>Languages</dt><dd>English · Mandarin</dd></div>
@@ -273,7 +234,7 @@
 </main>
 
 <!-- =============== FOOTER =============== -->
-<footer class="footer">
+<footer class="footer" data-dark>
   <div class="wrap footer-wrap">
     <div class="footer-mark">Skystone<span class="wordmark-sun" aria-hidden="true"></span></div>
     <p class="footer-line">Investment. Insights. Implementation.</p>
@@ -285,7 +246,7 @@
   </div>
 </footer>
 
-<script type="module" src="/film/main.js"></script>
+<script type="module" src="/building/main.js"></script>
 <script type="module" src="/site.js"></script>
 </body>
 </html>

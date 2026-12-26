@@ -112,7 +112,11 @@ float rh(vec2 p){ p=fract(p*vec2(127.31,311.73)); p+=dot(p,p+27.19); return frac
 vec3 rn(vec2 p){ vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*f*(f*(f-2.)+1.); float a=rh(i),b=rh(i+vec2(1,0)),c=rh(i+vec2(0,1)),d=rh(i+vec2(1,1));
   return vec3(du*vec2(b-a+(a-b-c+d)*u.y,c-a+(a-b-c+d)*u.x),mix(mix(a,b,u.x),mix(c,d,u.x),u.y)-.5); }
 vec3 ripple(vec2 p, float t){ vec3 a=rn(p*.0105+vec2(t*.11,-t*.07)), b=rn(mat2(.8,-.6,.6,.8)*p*.024+vec2(-t*.16,t*.12)), c=rn(mat2(.6,.8,-.8,.6)*p*.055+vec2(t*.24,t*.19));
-  return vec3(a.xy*.0105*46.+b.xy*.024*15.+c.xy*.055*4.2,a.z*.6+b.z*.3+c.z*.1); }`;
+  return vec3(a.xy*.0105*46.+b.xy*.024*15.+c.xy*.055*4.2,a.z*.6+b.z*.3+c.z*.1); }
+// the same water seen from far away: slope (xy) of the ripples that are still larger than a pixel, and how many are not (z)
+vec3 ripple3(vec2 p, float t, float foot){ p.x*=.6; const vec3 F=vec3(.0062,.0155,.041); vec3 w=smoothstep(vec3(.55),vec3(.12),foot*F);
+  vec3 a=rn(p*F.x+vec2(t*.07,-t*.05)), b=rn(mat2(.92,-.39,.39,.92)*p*F.y+vec2(-t*.12,t*.10)), c=rn(mat2(.8,.6,-.6,.8)*p*F.z+vec2(t*.2,t*.17));
+  return vec3(a.xy*.40*w.x+b.xy*.20*w.y+c.xy*.10*w.z,1.-dot(w,vec3(.4,.35,.25))); }`;
 
 // The water court: two long walls, a lintel, and the half circle at the far end.
 LIGHT.court = /* glsl */`${RIPPLE}
@@ -124,9 +128,11 @@ float sunAt(vec3 p, vec3 n, vec3 s, float px){
 // sunlight that has bounced off the pool: follow it back down to the water and see how the ripples bunch it
 #define THROWN
 float thrown(vec3 p, vec3 n, vec3 s, float px){
-  if(p.y<-631.||s.y<.02||p.z>-1.) return 0.; vec3 m=vec3(s.x,-s.y,s.z); float c=dot(n,m); if(c<=0.) return 0.;
-  float t=(p.y+648.)/s.y; vec3 q=p+m*t; if(q.z>-60.||q.z<-2200.) return 0.;
-  float in_=smoothstep(210.,250.,q.x)*smoothstep(1230.,1190.,q.x)*smoothstep(-60.,-110.,q.z); if(in_<=0.) return 0.;
-  vec3 a=ripple(q.xz*1.15,uTime), b=ripple(q.xz*1.9+300.,uTime*1.2); float w=pow(1.-min(1.,abs(a.z*3.2+b.z*1.1)*1.5),3.5)*1.9+.12;
-  return in_*c*w*sunAt(vec3(q.x,-647.,q.z),vec3(0,1,0),s,px)*(.12+.75*pow(1.-s.y,5.))*exp(-t*.00028);
+  if(p.y<-639.||s.y<.02||p.z>-1.) return 0.; vec3 m=vec3(s.x,-s.y,s.z); float c=dot(n,m); if(c<=0.) return 0.;
+  float t=(p.y+654.)/s.y; vec3 q=p+m*t; if(q.z>-90.||q.z<-2200.) return 0.;
+  float in_=smoothstep(210.,250.,q.x)*smoothstep(1230.,1190.,q.x)*smoothstep(-90.,-140.,q.z); if(in_<=0.) return 0.;
+  // two drifting nets of light, one through the other, softer the further they have travelled
+  vec3 a=ripple(q.xz*.62,uTime*.8), b=ripple(q.xz*.94+300.,uTime); float soft=mix(.16,.34,smoothstep(150.,1100.,t));
+  float w=smoothstep(soft,0.,abs(a.z*1.5+b.z*.35))*.95+smoothstep(soft,0.,abs(b.z*1.5-a.z*.4))*.6+.10;
+  return in_*c*w*sunAt(vec3(q.x,-653.,q.z),vec3(0,1,0),s,px)*(.10+.62*pow(1.-s.y,5.))*exp(-t*.00045);
 }`;

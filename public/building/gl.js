@@ -1,7 +1,8 @@
 // Thin WebGL2 helpers.
 
-export function context(canvas) {
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+// `real`: only take a real graphics card, because a building drawn by the processor would make the page slow
+export function context(canvas, real) {
+  const gl = canvas.getContext('webgl2', { failIfMajorPerformanceCaveat: !!real, antialias: true, alpha: false, depth: true, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
   if (!gl) return null;
   gl.halfFloat = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
   gl.aniso = gl.getExtension('EXT_texture_filter_anisotropic');

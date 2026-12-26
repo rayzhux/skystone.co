@@ -23,14 +23,14 @@ vec3 soft(vec2 uv){            // cubic filtering, so the traced light has no vi
   return g0.y*(g0.x*texture(uLight,vec2(a.x,a.y)).rgb+g1.x*texture(uLight,vec2(b.x,a.y)).rgb)+g1.y*(g0.x*texture(uLight,vec2(a.x,b.y)).rgb+g1.x*texture(uLight,vec2(b.x,b.y)).rgb);
 }
 void main(){
-  if(uMirror.x>.5&&vP.y<uMirror.y+.5) discard;
+  if(uMirror.x>.5&&vP.y<uMirror.y-.5) discard;
   vec3 n=normalize(vN); float px=length(fwidth(vP))*.62;
   bool face=abs(vP.z)<.2&&n.z>.5; vec2 pg=uAt.xy+vP.xy*uAt.z;    // in the plane of the page: carry the wall's own stone on
-  Stone st=stoneAt(face?vec2(pg.x,-pg.y):vTex*uAt.z,uBase[vMat],vMat==5?.05:.15);
+  Stone st=stoneAt(face?vec2(pg.x,-pg.y):vTex*uAt.z,uBase[vMat],vMat==5?.03:.055);
   if(vMat==1) { st.albedo=uBase[1]; st.slope*=.15; }
   if(face) courses(pg,px*uAt.z,st);
   vec3 m=tilt(n,vP,vTex,st.slope); float g=dot(n,uSun), c=max(dot(m,uSun),0.)*smoothstep(0.,.05,g);
-  float v=c>0.?sunAt(vP,n,uSun,px):0.;
+  float v=c>0.?sunAt(vP,n,uSun,px)*dawn(pg.y+vP.z*.12):0.;
   vec3 e=soft(vUv)*(1.+(m.y-n.y)*.35)*uFill+uSunC*c*v;
 #ifdef THROWN
   e+=uSunC*thrown(vP,n,uSun,px);
@@ -52,6 +52,7 @@ void main(){ int a=int(uKey.x), b=int(uKey.y); o=vec4(uSkyC*m(0)+uGndC*m(1)+uSun
 const FILL = { disc: .74, blade: .66, order: .84, arches: .92 };
 
 let compose = null; const programs = new Map();
+export const forget = () => { compose = null; programs.clear(); };   // after the graphics card has let go of everything
 const programFor = (gl, kind) => { if (!programs.has(kind)) programs.set(kind, program(gl, VS, FS(LIGHT[kind]))); return programs.get(kind); };
 
 const image = async (url) => {

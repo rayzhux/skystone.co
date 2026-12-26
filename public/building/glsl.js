@@ -5,7 +5,9 @@ uniform mat4 uVP;          // page pixels to clip space
 uniform vec3 uEye;         // where the reader's eye is, in page pixels
 uniform vec3 uSun;         // unit vector towards the sun
 uniform vec3 uSunC, uSkyC, uGndC;
-uniform float uExposure, uDpr, uTime;
+uniform float uExposure, uTime;
+uniform vec2 uDawn;        // at sunrise the light comes down the page: how far it has come, and how soft its edge is
+float dawn(float y){ return smoothstep(uDawn.x-uDawn.y,uDawn.x+uDawn.y,y); }
 `;
 
 export const SKY = /* glsl */`
@@ -15,9 +17,11 @@ float skyNoise(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(
 vec3 skyColour(vec3 d){
   float y=max(d.y,0.);
   vec3 c=mix(uLow,uHigh,smoothstep(-.06,.42,y));
-  if(d.y<0.){   // below the horizon lies water: it holds the sky's own colours, darker towards the reader
-    float k=-d.y, g=skyNoise(vec2(d.x/k*9.,1.6/k)); vec3 w=mix(uLow,uHigh,smoothstep(.0,.30,k*1.6+(g-.5)*.05))*mix(.92,.46,smoothstep(0.,.12,k));
-    return w*(1.+.10*(g-.5)*smoothstep(.002,.02,k)); }
+  if(d.y<0.){   // below the horizon lies the sea: it mirrors the sky above it, less and less towards the reader
+    float k=-d.y; vec3 r=mix(uLow,uHigh,smoothstep(0.,.42,k*2.4)); float lum=dot(r,vec3(.25,.6,.15));
+    vec3 w=mix(vec3(.30,.52,.60)*lum,r,mix(.62,.30,smoothstep(0.,.14,k)))*mix(.80,.66,smoothstep(0.,.12,k));
+    float g=skyNoise(vec2(d.x/k*2.2,.62/k))*.6+skyNoise(vec2(d.x/k*7.,2.1/k))*.4;   // long, low swell
+    return w*(1.+.11*(g-.5)*smoothstep(.004,.03,k)); }
   // high, thin cloud, drawn out along the horizon
   vec2 q=d.xz/(y+.22)*vec2(1.1,2.6); float n=0.,a=.5; for(int i=0;i<4;i++){ n+=a*skyNoise(q); q=q*2.07+vec2(3.1,1.7); a*=.5; }
   c+=(uLow*.55+.06)*smoothstep(.50,.86,n)*.34*smoothstep(.0,.10,y);
@@ -43,9 +47,9 @@ uniform sampler2D uGrain;
 struct Stone { vec3 albedo; vec2 slope; };
 Stone stoneAt(vec2 t, vec3 base, float rough){
   vec4 a=texture(uGrain,t/1024.), b=texture(uGrain,t/3697.+vec2(.37,.61));
-  float tone=(a.r-.5)*.26+(b.r-.5)*.22, warm=(b.a-.5)*.8+(a.a-.5)*.3;
+  float tone=(a.r-.5)*.24+(b.r-.5)*.13, warm=(b.a-.5)*.6+(a.a-.5)*.3;
   Stone s; s.albedo=base*(1.+tone)*mix(vec3(1.),vec3(1.035,1.,.945),clamp(warm,-1.,1.));
-  s.slope=((a.gb-.5)*2.+(b.gb-.5)*.55)*rough; return s;
+  s.slope=(a.gb-.5)*2.*rough; return s;
 }
 // the wall is hung in tall slabs with hairline joints, and no two slabs are quite the same colour
 uniform vec2 uBlock;

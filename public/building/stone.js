@@ -18,15 +18,16 @@ float pores(vec2 uv,int per,int k,float keep,float r0,float r1){ vec2 p=uv*float
 const HEIGHT = /* glsl */`
 in vec2 vUv; out vec4 o; ${NOISE}
 void main(){
-  float fine=fbm(vUv,512,2,3,.8), grit=gn(vUv*300.,300,17), mid=fbm(vUv,22,5,11,.62), cloud=fbm(vUv,4,5,23,.55);
+  // honed limestone: smooth to the hand, so nearly all of its character is in the colour, not in the surface
+  float fine=fbm(vUv,640,2,3,.7), grit=gn(vUv*900.,900,17), mid=fbm(vUv,18,4,11,.55), cloud=fbm(vUv,4,4,23,.5);
   // faint bedding: the stone was laid down in water, level by level
-  float drift=fbm(vUv,3,5,41,.55), beds=gn(vec2(vUv.x*3.,vUv.y*48.+drift*11.),48,43)*.55+gn(vec2(vUv.x*6.,vUv.y*140.+drift*24.),140,47)*.45;
+  float drift=fbm(vUv,3,5,41,.55), beds=gn(vec2(vUv.x*3.,vUv.y*40.+drift*9.),40,43)*.5+gn(vec2(vUv.x*7.,vUv.y*150.+drift*22.),150,47)*.5;
   // shell fragments: pale and dark flecks, and here and there a pore
-  float pale=pores(vUv,120,101,.10,.10,.30), dark=pores(vUv,150,61,.07,.08,.22), pit=pores(vUv,60,71,.022,.035,.075), speck=pores(vUv,340,81,.07,.16,.34);
-  float vein=1.-smoothstep(.0,.018,abs(fbm(vUv+drift*.05,5,5,131,.52)+.02)); vein*=smoothstep(.02,.22,fbm(vUv,3,3,151,.5));
-  float tone=.5+cloud*.36+mid*.26+fine*.30+grit*.10+beds*.24+pale*.10-dark*.13-pit*.45-speck*.12-vein*.13;
-  float height=fine*.55+grit*.30+mid*.10+beds*.16-pit*1.4-dark*.12;
-  float warm=.5+fbm(vUv,4,4,97,.55)*.8+beds*.35+pit*.2+vein*.35;
+  float pale=pores(vUv,150,101,.13,.08,.26), dark=pores(vUv,190,61,.09,.07,.20), pit=pores(vUv,64,71,.020,.028,.060), speck=pores(vUv,420,81,.09,.14,.32);
+  float vein=1.-smoothstep(.0,.014,abs(fbm(vUv+drift*.05,5,5,131,.52)+.02)); vein*=smoothstep(.04,.24,fbm(vUv,3,3,151,.5));
+  float tone=.5+cloud*.26+mid*.15+fine*.20+grit*.14+beds*.20+pale*.11-dark*.12-pit*.50-speck*.11-vein*.10;
+  float height=fine*.42+grit*.20+mid*.05+beds*.06-pit*1.5-dark*.10;
+  float warm=.5+fbm(vUv,4,4,97,.55)*.7+beds*.30+pit*.2+vein*.30;
   o=vec4(tone,height*.5+.5,warm,1.);
 }`;
 

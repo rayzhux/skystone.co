@@ -23,7 +23,7 @@ def sign(name, w, h, lines, size, H, T, left, track=-.035, dot=.066, gap=.034, d
         for ch, q in zip(text, g): (cut if ch in 'Sky' and text[:3] == 'Sky' and text.index(ch) < 3 else up).append(translate(q, ox, base))
         end = ox + max(q.bounds[2] for q in g); last = base
     cut, up = unary_union(cut), unary_union(up); R = dot * size; sun_ = Point(end + gap * size + R, last - R).buffer(R, 40)
-    wall = rect2(0, 0, w, h); r.poly(wall.difference(cut).difference(up).difference(sun_), 0, 1); feather(r, 0, 0, 0, w, h, .045 * w)
+    wall = rect2(0, 0, w, h); r.poly(wall.difference(cut).difference(up).difference(sun_), 0, 1); feather(r, 0, 0, 0, w, h, .04 * w)
     r.sides(cut, 0, -T, out=-1)
     r.poly(up, H, 1, mat=FINE); r.sides(up, 0, H, out=1); r.poly(sun_, H, 1, mat=SUN); r.sides(sun_, 0, H, out=1, mat=SUN)
     far = rect2(-w, -h * .16, 2 * w, 3 * h)   # the wall goes on, and has a back
@@ -32,11 +32,11 @@ def sign(name, w, h, lines, size, H, T, left, track=-.035, dot=.066, gap=.034, d
 
 
 def name():
-    return sign('name', 1440, 540, [('Skystone', 294, 62)], 291, H=92, T=104, left=62)
+    return sign('name', 1440, 452, [('Skystone', 290, 62)], 291, H=92, T=104, left=62)
 
 
 def name_tall():
-    return sign('name-tall', 390, 372, [('Sky', 128, 20), ('stone', 262, 20)], 134, H=44, T=50, left=20, density=.75)
+    return sign('name-tall', 390, 330, [('Sky', 122, 20), ('stone', 250, 20)], 127, H=42, T=48, left=20, density=.7)
 
 
 def ahead(r, x0, x1, y0, y1, top=-620, foot=1500, back=None):
@@ -163,21 +163,22 @@ def stones():
 
 # ---------------------------------------------------------------- contact: a long court of still water, and a half circle that the water completes
 def court():
-    W, H, T, L = 1440, 660, 90, 648; r = Room('court', W, H, .1); X0, X1, B, top, R = 60, 1380, -2200, -150, 430
+    """A kerb runs round the pool at one height; the far wall stands in the water and opens in a half circle."""
+    W, H, T, L = 1440, 640, 90, 654; r = Room('court', W, H, .1); X0, X1, B, top, R, K = 60, 1380, -2200, -150, 430, 150
     r.quad((-300, 0, -T), (2040, 0, 0), (0, 0, T), (0, 1, 0), den=.06)
     beam = rect2(-3000, -70, 4500, 0); r.ghost(beam, 0); r.ghost(beam, -T); r.block((-3000, -70, 0), (4500, -70, 0), (4500, -70, -T), (-3000, -70, -T))
-    half = Point(W / 2, L).buffer(R, 64).intersection(rect2(-2000, -2000, 4000, L)); end = rect2(X0, top, X1, L)
+    half = Point(W / 2, L).buffer(R, 64).intersection(rect2(-2000, -2000, 4000, L)); end = rect2(X0, top, X1, L + 24)
     r.poly(end.difference(half), B, 1, den=.13); r.sides(half, B - 120, B, out=-1, den=.12, skip=lambda p: p[1] > L - .5); r.ghost(end.difference(half), B - 120)
     for x, n, o in ((X0, 1, -80), (X1, -1, 80)):
-        r.quad((x, top, B), (0, 0, -T - B), (0, L - top, 0), (n, 0, 0), den=.075); r.block((x + o, top, B), (x + o, top, -T), (x + o, L, -T), (x + o, L, B)); r.block((x, top, B), (x + o, top, B), (x + o, top, -T), (x, top, -T))
+        r.quad((x, top, B), (0, 0, -T - B), (0, H - top, 0), (n, 0, 0), den=.075); r.block((x + o, top, B), (x + o, top, -T), (x + o, H, -T), (x + o, H, B)); r.block((x, top, B), (x + o, top, B), (x + o, top, -T), (x, top, -T))
         r.quad((min(x, x + n * -400), 0, -T), (400, 0, 0), (0, H, 0), (0, 0, 1), den=.03)
-    # a stone ledge along each side, just clear of the water
-    for x0, x1, e, n in ((X0, X0 + 150, X0 + 150, 1), (X1 - 150, X1, X1 - 150, -1)):
-        r.quad((x0, L - 16, B), (x1 - x0, 0, 0), (0, 0, -T - B), (0, -1, 0), mat=FLOOR, den=.07); r.quad((e, L - 16, B), (0, 0, -T - B), (0, 16, 0), (n, 0, 0), den=.07)
-    # the water, as far as the light is concerned: dark, and level
-    r.tris += [((X0, -L, 0), (X1, -L, 0), (X1, -L, B - 120), (.10, .12, .13)), ((X0, -L, 0), (X1, -L, B - 120), (X0, -L, B - 120), (.10, .12, .13))]
+    # the kerb: along both sides, and across the front as the sill of the opening
+    for x0, x1, e, n in ((X0, X0 + K, X0 + K, 1), (X1 - K, X1, X1 - K, -1)):
+        r.quad((x0, H, B), (x1 - x0, 0, 0), (0, 0, -T - B), (0, -1, 0), mat=FLOOR, den=.07); r.quad((e, H, B), (0, 0, -T - B), (0, L + 6 - H, 0), (n, 0, 0), den=.07)
     r.quad((-300, H, -T), (2040, 0, 0), (0, 0, T), (0, -1, 0), mat=FLOOR, den=.06)
-    return r, dict(water=L)
+    # the water, as far as the light is concerned: dark, and level
+    r.tris += [((X0, -L, -T), (X1, -L, -T), (X1, -L, B - 120), (.10, .12, .13)), ((X0, -L, -T), (X1, -L, B - 120), (X0, -L, B - 120), (.10, .12, .13))]
+    return r, dict(water=L, pool=[X0 + K, X1 - K, -T, B - 120])
 
 
 ROOMS = dict(name=name, name_tall=name_tall, hall=hall, disc=disc, order=order, arches=arches, stair=stair, blade=blade, stones=stones, court=court)
