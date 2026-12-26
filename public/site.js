@@ -1,56 +1,94 @@
-// Site behaviour outside the film: nav, reveals, office hours, copy address, the process playhead
-// and the contact plate. One rAF-throttled scroll handler drives everything scroll-linked.
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// What the page does apart from the map: the menu, the key to the five disciplines, the four stages, the place
+// names, office hours and the copy button. Everything is readable without it.
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
-// ---------------------------------------------------------------- nav
-const nav = $('[data-nav]');
-const menuBtn = $('.nav-menu');
-menuBtn?.addEventListener('click', () => {
-  const open = !nav.classList.contains('is-open');
+// ---------------------------------------------------------------- the menu on small screens
+const nav = $('[data-nav]'), menu = $('.nav-menu');
+function setMenu(open) {
   nav.classList.toggle('is-open', open);
-  menuBtn.setAttribute('aria-expanded', String(open));
-  menuBtn.textContent = open ? 'Close' : 'Menu';
-});
-$$('.nav-links a').forEach((a) => a.addEventListener('click', () => {
-  if (!nav.classList.contains('is-open')) return;
-  nav.classList.remove('is-open');
-  menuBtn.setAttribute('aria-expanded', 'false');
-  menuBtn.textContent = 'Menu';
-}));
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && nav.classList.contains('is-open')) menuBtn.click();
-});
-
-// ---------------------------------------------------------------- reveals
-const reveals = $$('.reveal');
-const groups = new Map();
-reveals.forEach((el) => {
-  const p = el.parentElement;
-  const i = groups.get(p) || 0;
-  groups.set(p, i + 1);
-  el.style.setProperty('--d', `${Math.min(i, 6) * 90}ms`);
-});
-if ('IntersectionObserver' in window && !reduce) {
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach((en) => {
-      if (!en.isIntersecting) return;
-      en.target.classList.add('is-in');
-      io.unobserve(en.target);
-    });
-  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.01 });
-  reveals.forEach((el) => io.observe(el));
-  // never strand content: anything still hidden after a long idle gets shown
-  setTimeout(() => reveals.forEach((el) => {
-    const r = el.getBoundingClientRect();
-    if (r.top < innerHeight && r.bottom > 0) el.classList.add('is-in');
-  }), 2500);
-} else {
-  reveals.forEach((el) => el.classList.add('is-in'));
+  menu.setAttribute('aria-expanded', String(open));
+  menu.textContent = open ? 'Close' : 'Menu';
+  document.body.style.overflow = open ? 'hidden' : '';
 }
-window.addEventListener('beforeprint', () => reveals.forEach((el) => el.classList.add('is-in')));
+menu?.addEventListener('click', () => setMenu(!nav.classList.contains('is-open')));
+$$('.nav-links a').forEach((a) => a.addEventListener('click', () => { if (nav.classList.contains('is-open')) setMenu(false); }));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && nav?.classList.contains('is-open')) { setMenu(false); menu.focus(); } });
+
+// ---------------------------------------------------------------- where the reader is
+const panel = $('.svc-panel'), items = $$('.svc'), steps = $$('.svc-step');
+// a second copy of the key, in the other tone, for the moment when night crosses it (map/page.js shows its half)
+const twin = panel?.cloneNode(true), ONLY_ONCE = ['id', 'data-quiet', 'data-edge', 'data-quiet-flow', 'data-plate-flow', 'data-step'];
+if (twin) {
+  for (const el of [twin, ...$$('*', twin)]) for (const name of ONLY_ONCE) el.removeAttribute(name);
+  twin.className = 'svc-panel svc-twin on-night';
+  twin.setAttribute('aria-hidden', 'true');
+  twin.inert = true;
+  panel.after(twin);
+}
+const doubles = twin ? $$('.svc', twin) : [];
+const process = $('#process'), stages = $$('.stage');
+const sections = $$('main > section[id]'), links = $$('.nav-links a');
+const place = $('[data-place]'), plates = $$('[data-plate], [data-plate-flow]');
+const flowing = matchMedia('(max-width: 899px)');
+
+// each landscape is a real one; these name it
+const time = () => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Dubai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date());
+const PLACES = {
+  coast: () => 'The Musandam coast, one line for every 30 metres',
+  massif: () => 'Jebel Jais, 1,934 metres, one line for every 25',
+  dunes: () => 'The dunes of Liwa',
+  wadis: () => 'Wadi Bih and the streams that feed it',
+  sheets: () => 'The same mountains in sheets 125 metres thick',
+  night: () => `The stars over Dubai at ${time()}, looking north`,
+  ridges: () => 'Sunrise over the Hajar Mountains',
+};
+let shown = '';
+function name(id) {
+  const text = PLACES[id]?.() || '';
+  if (text === shown) return;
+  shown = text;
+  place.classList.remove('is-in');
+  setTimeout(() => { if (shown !== text) return; place.textContent = text; if (text) place.classList.add('is-in'); }, place.textContent ? 260 : 0);
+}
+
+function look() {
+  const vh = innerHeight, middle = vh / 2;
+  // the discipline on show
+  if (steps.length && !flowing.matches) {
+    let k = steps.findIndex((s) => s.getBoundingClientRect().bottom > middle);
+    if (k < 0) k = steps.length - 1;
+    items.forEach((li, i) => { li.classList.toggle('is-now', i === k); doubles[i]?.classList.toggle('is-now', i === k); $('button', li).setAttribute('aria-current', String(i === k)); });
+  }
+  // the stages: each new horizon lights one
+  if (process) {
+    const r = process.getBoundingClientRect(), on = flowing.matches ? stages.map((s) => s.getBoundingClientRect().top < vh * 0.8) : null;
+    const p = clamp((middle - r.top - vh * 0.4) / Math.max(1, r.height - vh * 1.5));
+    stages.forEach((s, i) => s.classList.toggle('is-on', on ? on[i] : 0.6 + 3.4 * p > i + 0.45));
+  }
+  let now = null;
+  for (const s of sections) if (s.getBoundingClientRect().top <= middle) now = s.id;
+  links.forEach((a) => { if (a.hash === `#${now}`) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+  if (place) {
+    let id = '';
+    for (const el of plates) { const r = el.getClientRects()[0]; if (!r || (el.dataset.plateFlow && !flowing.matches)) continue; if (r.top <= middle && r.bottom > middle) id = el.dataset.plate || el.dataset.plateFlow; }
+    name(id);
+  }
+}
+let queued = false;
+const again = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; look(); }); } };
+addEventListener('scroll', again, { passive: true });
+addEventListener('resize', again);
+flowing.addEventListener('change', again);
+look();
+
+// a title in the key brings its landscape up
+items.forEach((li, i) => $('button', li).addEventListener('click', () => {
+  if (flowing.matches) return;
+  const r = steps[i].getBoundingClientRect();
+  scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2 });
+}));
 
 // ---------------------------------------------------------------- office hours (Dubai, GST)
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -64,7 +102,6 @@ function tickOffice() {
   const mins = +get('hour') * 60 + +get('minute');
   const workday = day >= 0 && day <= 4;
   const open = workday && mins >= 9 * 60 && mins < 18 * 60;
-  office.classList.toggle('is-open', open);
   if (open) {
     office.textContent = `Open now · ${hm} in Dubai`;
   } else {
@@ -78,47 +115,13 @@ tickOffice();
 setInterval(tickOffice, 20000);
 
 // ---------------------------------------------------------------- copy address
-const copyBtn = $('[data-copy]');
-const copyStatus = $('.copy-status');
-copyBtn?.addEventListener('click', async () => {
+const copy = $('[data-copy]'), status = $('.copy-status');
+copy?.addEventListener('click', async () => {
   try {
-    await navigator.clipboard.writeText(copyBtn.dataset.copy);
-    copyStatus.textContent = 'Copied.';
+    await navigator.clipboard.writeText(copy.dataset.copy);
+    status.textContent = 'Copied.';
   } catch {
-    copyStatus.textContent = copyBtn.dataset.copy;
+    status.textContent = copy.dataset.copy;
   }
-  setTimeout(() => { copyStatus.textContent = ''; }, 2600);
+  setTimeout(() => { status.textContent = ''; }, 2600);
 });
-
-// ---------------------------------------------------------------- scroll-linked: nav, process playhead, plate
-const practice = $('#practice');
-const process = $('[data-process]');
-const timeline = $('.timeline');
-const stages = $$('.tl-stage');
-const contact = $('#contact');
-
-let queued = false;
-function onScroll() {
-  queued = false;
-  const vh = innerHeight;
-  // nav turns solid once the paper has reached it
-  if (practice) nav.classList.toggle('is-solid', practice.getBoundingClientRect().top <= 72);
-
-  if (timeline && process) {
-    const r = timeline.getBoundingClientRect();
-    const p = clamp((vh * 0.82 - r.top) / (vh * 0.55));
-    process.style.setProperty('--tl', p.toFixed(4));
-    const idx = Math.min(3, Math.floor(p * 4 - 0.001));
-    stages.forEach((s, i) => {
-      s.classList.toggle('is-on', p > 0 && i <= Math.max(0, idx));
-      s.classList.toggle('is-now', p > 0 && i === Math.max(0, idx));
-    });
-  }
-  if (contact && !reduce) {
-    const r = contact.getBoundingClientRect();
-    contact.style.setProperty('--plate', clamp((vh - r.top) / (vh + r.height)).toFixed(4));
-  }
-}
-addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(onScroll); } }, { passive: true });
-addEventListener('resize', onScroll);
-onScroll();
